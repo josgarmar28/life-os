@@ -35,6 +35,7 @@ Ver SPEC-002 §3. Resumen: app de Claude + conector MCP propio (interactivo) y r
 | Horario, modo entreno y compra (migración 2026-11-22) | **Escritos y probados** (prueba SQL 70, unitarias y de principio a fin). Sus planes reales están en su carpeta privada (`life-os/dashboard/planes/`), no en el repositorio. **No aplicado** |
 | Armario virtual, fase 1 (migración 2026-11-27, `apps/dashboard/src/wardrobe`) | **Escrito y probado** (prueba SQL 95, unitarias y de principio a fin con un doble del Storage). **No aplicado**; el Storage real sin probar (ADR-0003) |
 | Modo viaje, parte 1 (migración 2026-11-28, `apps/dashboard/src/pages/Trip.tsx`, `_shared/trip.ts`) | **Escrito y probado** (prueba SQL 96, unitarias, conector y de principio a fin). **No aplicado** (ADR-0004) |
+| Modo viaje, parte 2: maleta (migración 2026-11-29, `pages/TripPack.tsx`, `_shared/trip-pack.ts`) | **Escrito y probado** (prueba SQL 97, unitarias y de principio a fin). **No aplicado** (ADR-0004 D-43/D-44) |
 | Conector MCP (`supabase/functions/mcp`) | **Escrito y probado de principio a fin**: registro dinámico, OAuth con consentimiento, `client_id` en el token, lectura, registro, revisión semanal y propuesta aprobada. **No desplegado** |
 | Workflows `deploy`, `bootstrap`, `backup` | Escritos; manuales salvo la copia diaria. **Sin ejecutar** (faltan sus secretos) |
 | Integraciones (Zepp, Calendar) | **No existen** |

@@ -56,6 +56,11 @@ export interface TripRow extends TripInput {
   remote_dates: string[];
   night_dates: string[];
   checklist: Record<string, boolean>;
+  /** Maleta (migración 2026-11-29): prendas que viajaron y los pasos hechos. Opcionales por si la migración no está aplicada. */
+  packed?: string[];
+  packed_at?: string | null;
+  arrived_at?: string | null;
+  returned_at?: string | null;
 }
 
 /** Cambios a mano sobre lo que se deduce: por día "fuera de casa" y las fechas del gimnasio. */

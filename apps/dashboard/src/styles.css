@@ -435,3 +435,9 @@ a.block-link { display: block; color: inherit; text-decoration: none; }
 .trip-day strong { text-transform: capitalize; }
 .trip-banner h2 { margin: 0; }
 .stack label input[type='time'], .row label input[type='time'] { min-width: 96px; }
+
+/* Maleta del viaje */
+.pack-table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-size: 0.9rem; }
+.pack-table th, .pack-table td { padding: 0.35rem 0.25rem; text-align: left; border-bottom: 1px solid var(--line, rgba(127, 127, 127, 0.25)); vertical-align: top; }
+.pack-table th[scope='col'] { font-weight: 600; font-size: 0.8rem; }
+.pack-table td { text-align: center; width: 3.5rem; }

@@ -11,6 +11,7 @@ import { useStructure } from '../data';
 import { Link, navigate } from '../router';
 import { explainError, rpc } from '../supabase';
 import { shortDate, usePlans } from '../plans';
+import { PackCard } from './TripPack';
 
 const GYM_KEY = 'lifeos.trip.gym';
 const readGym = (): { opens: string; commute: number } => {
@@ -297,9 +298,9 @@ export function TripDetail({ id }: { id: string }) {
               </li>
             ))}
           </ul>
-          {t.kind === 'espana' ? <p className="muted small">La lista de maleta desde los dos armarios llega en la siguiente versión.</p> : null}
         </section>
       ) : null}
+      {t.kind === 'espana' && t.status !== 'cancelled' ? <PackCard t={t} /> : null}
       <section className="card" aria-label="Qué cambia">
         <h2>Qué cambia</h2>
         <ul className="rows">{plan.notes.map((n) => <li key={n}>{n}</li>)}</ul>
@@ -325,7 +326,8 @@ export function TripDetail({ id }: { id: string }) {
               <button className="btn danger grow" disabled={busy} onClick={() => void run(() => rpc('cancel_trip', { p_id: t.id }), () => navigate('/viaje', true))}>Sí, cancelar el viaje</button>
               <button className="btn ghost" onClick={() => setConfirming(false)}>No</button>
             </div>
-          ) : <button className="btn ghost" onClick={() => setConfirming(true)}>Cancelar el viaje</button>}
+          ) : <button className="btn ghost" disabled={Boolean(t.packed_at && !t.returned_at)} onClick={() => setConfirming(true)}>Cancelar el viaje</button>}
+          {t.packed_at && !t.returned_at ? <p className="muted small">Para cancelar, deshaz antes la maleta o ciérrala con «He vuelto».</p> : null}
           {confirming ? <p className="muted small">Se quitan el periodo de gimnasio y los días fuera y de teletrabajo que añadió el viaje; lo que cambiaste a mano se queda.</p> : null}
         </div>
       ) : null}
