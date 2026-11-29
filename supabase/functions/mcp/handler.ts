@@ -561,6 +561,7 @@ export const TOOLS: Tool[] = [
             ...summarize(planOfRow(t)),
             id: t.id, kind: t.kind, from: t.date_from, to: t.date_to, gym: t.gym ? { slug: t.gym, from: t.gym_from, to: t.gym_to } : null,
             away_dates: t.away_dates, remote_dates: t.remote_dates, night_dates: t.night_dates,
+            maleta: t.packed_at ? { prendas: (t.packed ?? []).length, llegado: Boolean(t.arrived_at), vuelto: Boolean(t.returned_at) } : null,
             checklist: checklistStatus(t, today).map((c) => ({ key: c.key, label: c.label, detail: c.detail, due: c.due, done: c.done, due_now: c.due_now })),
           })),
           ...(next.length ? {} : { note: 'No hay viajes próximos.' }),
