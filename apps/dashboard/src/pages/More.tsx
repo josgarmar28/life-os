@@ -2,7 +2,8 @@ import { useStructure } from '../data';
 import { Link } from '../router';
 
 const ITEMS = [
-  { to: '/semana', icon: '📊', label: 'Semana', hint: 'Resumen y revisión semanal' },
+  { to: '/semana', icon: '📊', label: 'Semana', hint: 'Día a día de todos los indicadores' },
+  { to: '/revision', icon: '🧭', label: 'Revisión semanal', hint: 'Toda la semana en una pantalla y lo que choca en la siguiente' },
   { to: '/viaje', icon: '✈️', label: 'Viaje', hint: 'Me voy a España: prepara entreno, comida, compra y sueño' },
   { to: '/armario', icon: '👕', label: 'Armario', hint: 'Prendas con foto, dos armarios, lavado y búsqueda' },
   { to: '/a', icon: '🗂️', label: 'Áreas', hint: 'Registros y cuestionarios de cada área' },

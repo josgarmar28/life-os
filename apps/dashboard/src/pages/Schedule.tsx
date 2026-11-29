@@ -181,7 +181,8 @@ function SlotExtra({ it, date, meals, compact }: { it: AgendaItem; date: string;
     const link = it.link;
     const area = s.areas.find((a) => a.slug === link.area);
     const form = s.forms.find((f) => f.area_id === area?.id && f.slug === link.form);
-    return form ? <div className="slot-extra"><span className="muted small">{form.name}</span><Link to={`/a/${link.area}/${link.form}/nuevo`} className="btn small">Registrar</Link></div> : null;
+    const review = link.area === 'planificacion' && link.form === 'revision';
+    return form ? <div className="slot-extra"><span className="muted small">{form.name}</span>{review ? <Link to="/revision" className="btn small">Ver la semana</Link> : null}<Link to={`/a/${link.area}/${link.form}/nuevo`} className="btn small">Registrar</Link></div> : null;
   }
   return null;
 }

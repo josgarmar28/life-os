@@ -97,6 +97,7 @@ export function Week({ date }: { date?: string }) {
                 </li>
               ))}
             </ul>
+            <p className="small"><Link to={`/revision/${start}`}>Abrir la revisión semanal</Link></p>
             <p className="muted small">Pide a Claude "revisa mi semana en LIFE OS": ve esto mismo y te propone ajustes.</p>
           </section>
         </>

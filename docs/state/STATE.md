@@ -35,6 +35,7 @@ Ver SPEC-002 §3. Resumen: app de Claude + conector MCP propio (interactivo) y r
 | Horario, modo entreno y compra (migración 2026-11-22) | **Escritos y probados** (prueba SQL 70, unitarias y de principio a fin). Sus planes reales están en su carpeta privada (`life-os/dashboard/planes/`), no en el repositorio. **No aplicado** |
 | Armario virtual, fase 1 (migración 2026-11-27, `apps/dashboard/src/wardrobe`) | **Escrito y probado** (prueba SQL 95, unitarias y de principio a fin con un doble del Storage). **No aplicado**; el Storage real sin probar (ADR-0003) |
 | Modo viaje, parte 1 (migración 2026-11-28, `apps/dashboard/src/pages/Trip.tsx`, `_shared/trip.ts`) | **Escrito y probado** (prueba SQL 96, unitarias, conector y de principio a fin). **No aplicado** (ADR-0004) |
+| Modo viaje, parte 3: revisión semanal (`pages/Review.tsx`, `_shared/review.ts`, `lifeos_review`; sin migración) | **Escrito y probado** (unitarias, conector y de principio a fin). Se despliega con la web (ADR-0004 D-45) |
 | Modo viaje, parte 2: maleta (migración 2026-11-29, `pages/TripPack.tsx`, `_shared/trip-pack.ts`) | **Escrito y probado** (prueba SQL 97, unitarias y de principio a fin). **No aplicado** (ADR-0004 D-43/D-44) |
 | Conector MCP (`supabase/functions/mcp`) | **Escrito y probado de principio a fin**: registro dinámico, OAuth con consentimiento, `client_id` en el token, lectura, registro, revisión semanal y propuesta aprobada. **No desplegado** |
 | Workflows `deploy`, `bootstrap`, `backup` | Escritos; manuales salvo la copia diaria. **Sin ejecutar** (faltan sus secretos) |
@@ -53,7 +54,7 @@ Ver SPEC-002 §3. Resumen: app de Claude + conector MCP propio (interactivo) y r
 - [x] Horario, modo entreno y compra (PR #5): fusionado y desplegado el 22-nov
 - [ ] Segundo gimnasio y periodos (PR del 22-nov): revisión y aprobación del usuario
 - [ ] Armario virtual fase 1 (PR del 27-nov): revisión y aprobación del usuario; fases 2 (conector) y 3 (conjuntos, maleta, huecos) pendientes
-- [ ] Modo viaje parte 1 (PR del 28-nov): revisión y aprobación del usuario; parte 2 (maleta) y 3 (revisión semanal) pendientes
+- [ ] Modo viaje parte 1 (PR del 28-nov): revisión y aprobación del usuario; partes 2 (maleta) y 3 (revisión semanal) fusionada la 2; la 3 en PR
 - [ ] Puesta en marcha por el usuario: `docs/runbooks/dashboard-puesta-en-marcha.md`
 - [ ] Arranque de uso en enero de 2027 (sistema vacío)
 - [ ] Más adelante: importación del CSV de Zepp a `health`
