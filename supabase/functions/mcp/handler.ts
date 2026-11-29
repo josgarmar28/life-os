@@ -7,6 +7,7 @@ import type { Area, Entry, Field, Form, Proposal } from '../_shared/model.ts';
 import { byOrder } from '../_shared/model.ts';
 import { addDays, formatValue, localDate, summarizeForm } from '../_shared/stats.ts';
 import { summarizeWeek, weekRange } from '../_shared/week.ts';
+import { buildReview, reviewRange } from '../_shared/review.ts';
 import {
   agendaFor, awayDates, gymForDate, gymOf, HOME_GYM, isoWeekday, localTime, nowAndNext, PLAN_LABEL, planFor, planSummary, trainingGyms, validatePlan, weekSettings, WEEKDAY_NAME,
   type GymPeriod, type MealsPlan, type PlanKind, type PlanRow, type SchedulePlan, type TrainingPlan, type WeekRow,
@@ -27,7 +28,7 @@ export const INSTRUCTIONS = [
   'Registra solo lo que él te diga o lo que derive de forma explícita de lo que te diga; nunca inventes valores.',
   "Calidad: 'manual' si él lo dice, 'estimated' si es una estimación (p. ej. kcal). Nunca 'measured'.",
   'Cambiar la estructura (áreas, formularios, campos) se hace con lifeos_propose_change; él lo aprueba en el dashboard.',
-  'Para revisiones (semana, tendencias, cómo se influyen sueño, entreno, nutrición, estrés y agenda) usa lifeos_week y lifeos_overview antes de opinar, y separa lo que dicen los datos de lo que infieres.',
+  'Para revisiones (semana, tendencias, cómo se influyen sueño, entreno, nutrición, estrés y agenda) usa lifeos_review (la pantalla de revisión semanal), lifeos_week y lifeos_overview antes de opinar, y separa lo que dicen los datos de lo que infieres.',
   'Él registra en el dashboard; tú registras solo cuando te lo pide expresamente en el chat.',
   'Horario, rutina y menú son planes versionados: léelos con lifeos_agenda y lifeos_plan; para cambiarlos, propone una versión nueva con lifeos_propose_change (kind plan.save) y él la aprueba.',
   'Los viajes a España (o cuando viene ella) se leen con lifeos_trip y solo se crean o cancelan con lifeos_set_trip cuando él te lo pide en el chat: preparan gimnasio, días fuera, teletrabajo y checklist de golpe.',
@@ -315,6 +316,40 @@ export const TOOLS: Tool[] = [
           area: i.area.slug, form: i.form.slug, key: i.field.key, label: i.field.label, unit: i.field.unit || undefined,
           type: i.field.type, by_day: i.days, avg: r2(i.avg), prev_week_avg: r2(i.prevAvg), change: r2(i.delta), days_with_data: i.n,
         })),
+      };
+    },
+  },
+  {
+    name: 'lifeos_review',
+    title: 'Revisión semanal',
+    description: 'Los mismos números que la pantalla "Revisión semanal" del dashboard (solo lectura): por área (cuerpo, sueño, entreno, nutrición, gasto registrado, proyectos y francés) la media de la semana frente a la anterior SIN contar los días de viaje o atípicos, las molestias repetidas, un cruce sueño-energía solo con cinco noches o más, y lo que choca en la semana siguiente (entregas en días fuera, viajes y su checklist, teletrabajo sin elegir, pedido de Migros pendiente). Úsalo al revisar la semana con él: lee los números, separa lo que dicen de lo que infieres y no cambies planes sin lifeos_propose_change.',
+    inputSchema: {
+      type: 'object',
+      properties: { date: { type: 'string', description: 'Cualquier día de la semana a revisar, YYYY-MM-DD (por defecto, la semana actual en su zona horaria).' } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    async run(args, { api, now }) {
+      const tz = await api.timezone();
+      const today = localDate(now, tz);
+      const date = str(args.date, 'date') ?? today;
+      if (!isDate(date)) throw new ToolError('"date" debe ser YYYY-MM-DD.');
+      const { areas, forms, fields } = await loadStructure(api);
+      const { start, end, fetchFrom } = reviewRange(date);
+      const active = forms.filter((f) => f.status === 'active');
+      const [entries, plans, weeks, orders, periods, trips] = await Promise.all([
+        api.entries({ formIds: active.map((f) => f.id), from: fetchFrom, to: end, limit: 5000 }),
+        api.plans(), api.weeks(), api.orders(), api.gymPeriods(), api.trips(),
+      ]);
+      const gym = gymForDate(periods, start);
+      const schedule = planFor<SchedulePlan>(plans, 'schedule', start);
+      const training = planFor<TrainingPlan>(plans, 'training', start, gym) ?? (gym !== HOME_GYM ? planFor<TrainingPlan>(plans, 'training', start) : null);
+      const review = buildReview({ areas, forms, fields, entries, date, today, trips, weeks, orders, schedule: schedule?.content ?? null, training: training?.content ?? null });
+      const r2 = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100);
+      return {
+        ...review,
+        timezone: tz,
+        sections: review.sections.map((sec) => ({ ...sec, metrics: sec.metrics.map((m) => ({ ...m, avg: r2(m.avg), prev: r2(m.prev), delta: r2(m.delta) })) })),
       };
     },
   },

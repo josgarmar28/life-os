@@ -14,6 +14,7 @@ import { Proposals } from './pages/Proposals';
 import { Settings } from './pages/Settings';
 import { Consent } from './pages/Consent';
 import { Week } from './pages/Week';
+import { Review } from './pages/Review';
 import { Schedule } from './pages/Schedule';
 import { Training } from './pages/Training';
 import { Shopping } from './pages/Shopping';
@@ -127,6 +128,8 @@ function Shell({ path, loc }: { path: string; loc: { search: string } }) {
   else if ((m = match('/gestion/:area', path))) page = <ManageArea key={path} slug={m.area} />;
   else if (path === '/semana') page = <Week />;
   else if ((m = match('/semana/:date', path)) && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) page = <Week key={path} date={m.date} />;
+  else if (path === '/revision') page = <Review />;
+  else if ((m = match('/revision/:date', path)) && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) page = <Review key={path} date={m.date} />;
   else if (path === '/horario') page = <Schedule />;
   else if ((m = match('/horario/:date', path)) && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) page = <Schedule key={path} date={m.date} />;
   else if (path === '/entreno') page = <Training />;
@@ -148,7 +151,7 @@ function Shell({ path, loc }: { path: string; loc: { search: string } }) {
   else if (path === '/ajustes') page = <Settings />;
   else page = <main><p>Página no encontrada.</p><Link to="/">Ir al inicio</Link></main>;
 
-  const MORE = ['/mas', '/semana', '/viaje', '/armario', '/a', '/gestion', '/propuestas', '/ajustes'];
+  const MORE = ['/mas', '/semana', '/revision', '/viaje', '/armario', '/a', '/gestion', '/propuestas', '/ajustes'];
   const under = (to: string) => path === to || path.startsWith(`${to}/`);
   const isOn = (to: string) => (to === '/' ? path === '/' : to === '/mas' ? MORE.some(under) : under(to));
   const tab = (to: string, label: string, badge?: number) => (

@@ -138,6 +138,22 @@ describe('semana', () => {
   });
 });
 
+describe('revisión semanal', () => {
+  it('lifeos_review devuelve los mismos números que la pantalla, sin tocar nada', async () => {
+    const trip = { id: 't1', kind: 'espana', status: 'planned', date_from: '2027-01-12', date_to: '2027-01-12', gym: null, away_dates: ['2027-01-12'], remote_dates: [], night_dates: [], checklist: {} } as unknown as TripRow;
+    const { api, calls } = fakeApi([e('2027-01-04', 75), e('2027-01-11', 73.6), e('2027-01-12', 90), e('2027-01-13', 73.8)], { trips: [trip] });
+    const r = await call(api, 'lifeos_review', { date: '2027-01-13' });
+    expect(r.isError).toBe(false);
+    const out = r.structuredContent as { week: { start: string }; atypical: { date: string }[]; sections: { key: string; metrics: { label: string; avg: number | null; prev: number | null; delta: number | null }[] }[]; has_data: boolean };
+    expect(out.week.start).toBe('2027-01-11');
+    expect(out.atypical.map((a) => a.date)).toEqual(['2027-01-12']);
+    expect(out.sections.find((s) => s.key === 'cuerpo')!.metrics[0]).toMatchObject({ label: 'Peso', avg: 73.7, prev: 75, delta: -1.3 });
+    expect(calls).toHaveLength(0);
+    expect(TOOLS.find((t) => t.name === 'lifeos_review')!.annotations).toMatchObject({ readOnlyHint: true });
+    expect((await call(api, 'lifeos_review', { date: 'mal' })).isError).toBe(true);
+  });
+});
+
 describe('planes, horario y despensa', () => {
   const withPlans = (extra: Extra = {}) => fakeApi([], { plans: planRows, ...extra });
 
