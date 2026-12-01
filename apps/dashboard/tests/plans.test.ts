@@ -6,7 +6,7 @@ import {
   type MealsPlan, type PlanRow, type SchedulePlan, type TrainingPlan,
 } from '@shared/plans.ts';
 import { exposuresFor, machineChanged, readiness, setsToday, suggest, type Exposure } from '@shared/progression.ts';
-import { estimateStock, shoppingList, storeList, useBetween, type StockMove } from '@shared/shopping.ts';
+import { estimateStock, menuAtFrom, shoppingList, storeList, useBetween, type StockMove } from '@shared/shopping.ts';
 
 const file = JSON.parse(readFileSync(new URL('../e2e/fixtures/planes-prueba.json', import.meta.url), 'utf8'));
 const parsed = parsePlanFile(file);
@@ -217,6 +217,24 @@ describe('despensa y compra', () => {
     expect(list.other.map((l) => l.product.key)).toEqual(['proteina']);
     expect(by('verdura')).toMatchObject({ unknown: true, packages: 3 });
     expect(list.total).toBe(3 + 1 + 4 + 9);
+  });
+
+  it('el consumo y la lista siguen el menú que rige cada día', () => {
+    // v1 desde el 4: pasta 200 g/día. v2 desde el 10: sin pasta (todo tomate). Antes del 4 no se come nada.
+    const noPasta: MealsPlan = { ...meals, recipes: meals.recipes.map((r) => (r.key === 'p1' ? { ...r, ingredients: [{ product: 'tomate', amount: 300 }] } : r)) };
+    const row = (version: number, valid_from: string, content: MealsPlan) => ({ kind: 'meals', status: 'active', version, valid_from, content });
+    const menu = menuAtFrom([row(1, '2027-01-04', meals), row(2, '2027-01-10', noPasta), { ...row(3, '2027-01-08', meals), status: 'archived' }]);
+    expect(menu('2027-01-03')).toBeNull();
+    expect(menu('2027-01-09')).toBe(meals);
+    expect(menu('2027-01-10')).toBe(noPasta);
+    expect(useBetween(menu, '2027-01-01', '2027-01-11').get('pasta')).toBe(6 * 200);
+    // Recuento en diciembre: no baja hasta que empieza el menú.
+    const stock = estimateStock(noPasta, [move('pasta', 'count', 2000, '2026-12-01')], '2027-01-01', new Set(), menu);
+    expect(stock.find((s) => s.product.key === 'pasta')!.qty).toBe(2000);
+    // Pedido para el 11 con el menú del 11: la pasta ya no hace falta y el tomate sale de v2.
+    const list = shoppingList(noPasta, stock, '2027-01-01', '2027-01-11', { menu });
+    expect(list.lines.find((l) => l.product.key === 'pasta')).toBeUndefined();
+    expect(list.lines.find((l) => l.product.key === 'tomate')!.need).toBe(8 * 2 * 300);
   });
 
   it('frescos en tienda: fuera del pedido y en su propia lista semanal', () => {

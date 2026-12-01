@@ -16,7 +16,7 @@ import {
   checklistStatus, deriveTrip, planOfRow, tripDayFor, tripPayload, tripWarnings, upcomingTrips, validateTripInput,
   type TripInput, type TripPlan, type TripRow,
 } from '../_shared/trip.ts';
-import { boughtInStore, estimateStock, formatQty, shoppingList, storeList, type StockMove } from '../_shared/shopping.ts';
+import { boughtInStore, estimateStock, formatQty, menuAtFrom, shoppingList, storeList, type StockMove } from '../_shared/shopping.ts';
 import { weekStart } from '../_shared/stats.ts';
 
 export const SERVER_INFO = { name: 'lifeos', title: 'LIFE OS', version: '0.3.0' };
@@ -454,23 +454,27 @@ export const TOOLS: Tool[] = [
       const moves: StockMove[] = rawMoves.map((m) => ({ ...m, qty: Number(m.qty), local_date: localDate(new Date(m.occurred_at), tz) }));
       const incoming: StockMove[] = orders.filter((o) => o.status === 'ordered' && o.delivery_date <= delivery)
         .flatMap((o) => o.items.map((i) => ({ product: i.product, kind: 'purchase' as const, qty: i.amount, occurred_at: `${o.delivery_date}T09:00:00Z`, local_date: o.delivery_date })));
-      const from = meals.preview ? addDays(meals.row.valid_from, -1) : today;
+      // El consumo sigue el menú que rige cada día (nada antes del primero) y cada lista usa el menú de su día.
+      const menu = menuAtFrom(plans);
       const away = awayDates(weeks, addDays(today, -400), addDays(delivery, 60));
-      const clamp = (m: StockMove) => (m.local_date > from ? { ...m, local_date: from } : m);
-      const stock = estimateStock(meals.content, [...moves, ...incoming].map(clamp), from, away);
-      const list = shoppingList(meals.content, stock, from, delivery > from ? delivery : addDays(from, 1), { away });
+      const orderMeals = planFor<MealsPlan>(plans, 'meals', delivery) ?? meals;
+      const stock = estimateStock(meals.content, [...moves, ...incoming], today, away, menu);
+      const orderStock = orderMeals === meals ? stock : estimateStock(orderMeals.content, [...moves, ...incoming], today, away, menu);
+      const list = shoppingList(orderMeals.content, orderStock, today, delivery, { away, menu });
       const day = storeDay ?? (meals.preview ? meals.row.valid_from : today);
-      const store = meals.content.products.some(boughtInStore) ? storeList(meals.content, stock, from, day > from ? day : from, { away }) : null;
+      const storeMeals = planFor<MealsPlan>(plans, 'meals', day) ?? meals;
+      const storeStock = storeMeals === meals ? stock : estimateStock(storeMeals.content, moves, today, away, menu);
+      const store = storeMeals.content.products.some(boughtInStore) ? storeList(storeMeals.content, storeStock, today, day, { away, menu }) : null;
       const line = (l: typeof list.lines[number]) => ({ product: l.product.key, name: l.product.name, packages: l.packages, need: formatQty(l.product, l.need), at_delivery: l.unknown ? 'sin contar' : formatQty(l.product, l.atDelivery), cost: l.cost });
       return {
         today, ...(meals.preview ? { note: `El menú empieza el ${meals.row.valid_from}: hasta entonces no se descuenta nada.` } : {}),
         stock: stock.map((s) => ({ product: s.product.key, name: s.product.name, storage: s.product.storage, estimate: s.qty === null ? null : formatQty(s.product, Math.max(0, s.qty)), counted: s.counted, days_left: s.daysLeft === null ? null : Math.round(s.daysLeft) })),
         shopping: {
-          delivery: list.delivery, covers_until: list.until, total: list.total, min_order: meals.content.min_order ?? null,
+          delivery: list.delivery, covers_until: list.until, menu: orderMeals.row.name, total: list.total, min_order: orderMeals.content.min_order ?? null,
           lines: list.lines.filter((l) => l.packages > 0).map(line), other_shops: list.other.filter((l) => l.packages > 0).map(line),
           pending_orders: orders.filter((o) => o.status === 'ordered').map((o) => ({ delivery_date: o.delivery_date, items: o.items.length })),
         },
-        ...(store ? { store: { day: store.day, covers_until: store.until, every_days: meals.content.store_every_days ?? 7, total: store.total, lines: store.lines.filter((l) => l.packages > 0).map(line) } } : {}),
+        ...(store ? { store: { day: store.day, covers_until: store.until, every_days: storeMeals.content.store_every_days ?? 7, menu: storeMeals.row.name, total: store.total, lines: store.lines.filter((l) => l.packages > 0).map(line) } } : {}),
       };
     },
   },

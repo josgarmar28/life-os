@@ -25,17 +25,34 @@ export function dailyUse(plan: MealsPlan, wd: Weekday): Map<string, number> {
   return out;
 }
 
+/**
+ * Menú que rige cada día (null = ese día no se come de la despensa, p. ej. antes del primer menú).
+ * Permite que el consumo cruce un cambio de versión del menú.
+ */
+export type MenuAt = (date: string) => MealsPlan | null;
+
 /** Consumo total entre dos fechas incluidas, saltando los días fuera de casa. */
-export function useBetween(plan: MealsPlan, from: string, to: string, away: Set<string> = new Set()): Map<string, number> {
+export function useBetween(plan: MealsPlan | MenuAt, from: string, to: string, away: Set<string> = new Set()): Map<string, number> {
   const out = new Map<string, number>();
-  const cache = new Map<Weekday, Map<string, number>>();
+  const cache = new Map<MealsPlan, Map<Weekday, Map<string, number>>>();
   for (let d = from; d <= to; d = addDays(d, 1)) {
     if (away.has(d)) continue;
+    const menu = typeof plan === 'function' ? plan(d) : plan;
+    if (!menu) continue;
     const wd = isoWeekday(d);
-    if (!cache.has(wd)) cache.set(wd, dailyUse(plan, wd));
-    for (const [k, v] of cache.get(wd)!) out.set(k, (out.get(k) ?? 0) + v);
+    if (!cache.has(menu)) cache.set(menu, new Map());
+    const byDay = cache.get(menu)!;
+    if (!byDay.has(wd)) byDay.set(wd, dailyUse(menu, wd));
+    for (const [k, v] of byDay.get(wd)!) out.set(k, (out.get(k) ?? 0) + v);
   }
   return out;
+}
+
+/** Menú por día a partir de las versiones: la que rige ese día, o nada antes de la primera. */
+export function menuAtFrom(rows: { kind: string; valid_from: string; status: string; version: number; content: unknown }[]): MenuAt {
+  const own = rows.filter((r) => r.kind === 'meals' && r.status === 'active')
+    .sort((a, b) => b.valid_from.localeCompare(a.valid_from) || b.version - a.version);
+  return (date) => (own.find((r) => r.valid_from <= date)?.content as MealsPlan | undefined) ?? null;
 }
 
 export interface StockLine {
@@ -50,7 +67,8 @@ export interface StockLine {
   daysLeft: number | null;
 }
 
-export function estimateStock(plan: MealsPlan, moves: StockMove[], today: string, away: Set<string> = new Set()): StockLine[] {
+/** Stock de los productos de `plan`; el consumo usa `menu` (por defecto, `plan` todos los días). */
+export function estimateStock(plan: MealsPlan, moves: StockMove[], today: string, away: Set<string> = new Set(), menu: MealsPlan | MenuAt = plan): StockLine[] {
   const week = useBetween(plan, addDays(today, -6), today);
   return plan.products.map((p) => {
     const mine = moves.filter((m) => m.product === p.key).sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
@@ -62,7 +80,7 @@ export function estimateStock(plan: MealsPlan, moves: StockMove[], today: string
     let qty = lastCount >= 0 ? base.qty : 0;
     for (const m of mine.slice(lastCount >= 0 ? lastCount + 1 : 0)) qty += m.qty;
     // El día del recuento se da por gastado ya; se restan los días siguientes hasta hoy incluido.
-    if (base.local_date < today) qty -= useBetween(plan, addDays(base.local_date, 1), today, away).get(p.key) ?? 0;
+    if (base.local_date < today) qty -= useBetween(menu, addDays(base.local_date, 1), today, away).get(p.key) ?? 0;
     const daysLeft = perDay > 0 ? Math.max(0, qty) / perDay : null;
     return { product: p, qty, counted: lastCount >= 0 ? base.local_date : null, perDay, daysLeft };
   });
@@ -110,7 +128,7 @@ function needLines(stock: StockLine[], before: Map<string, number>, during: Map<
 }
 
 const sumCost = (lines: NeedLine[]) => Math.round(lines.reduce((a, l) => a + (l.cost ?? 0), 0) * 100) / 100;
-const usedBefore = (plan: MealsPlan, today: string, day: string, away: Set<string>) =>
+const usedBefore = (plan: MealsPlan | MenuAt, today: string, day: string, away: Set<string>) =>
   (day > addDays(today, 1) ? useBetween(plan, addDays(today, 1), addDays(day, -1), away) : new Map<string, number>());
 
 /** Productos frescos que se compran en la tienda cada semana, fuera del pedido. */
@@ -120,12 +138,13 @@ export const boughtInStore = (p: Product) => p.buy === 'tienda';
  * Lo que falta para el pedido que llega el día `delivery` y cubre `cover` días más `buffer` de margen.
  * Un faltante menor del 10 % de un envase no se compra. Los productos de tienda van en storeList.
  */
-export function shoppingList(plan: MealsPlan, stock: StockLine[], today: string, delivery: string, opts: { cover?: number; buffer?: number; away?: Set<string> } = {}): ShoppingList {
+export function shoppingList(plan: MealsPlan, stock: StockLine[], today: string, delivery: string, opts: { cover?: number; buffer?: number; away?: Set<string>; menu?: MenuAt } = {}): ShoppingList {
   const cover = opts.cover ?? plan.cover_days ?? 14;
   const buffer = opts.buffer ?? plan.buffer_days ?? 2;
   const away = opts.away ?? new Set<string>();
   const until = addDays(delivery, cover + buffer - 1);
-  const all = needLines(stock.filter((s) => !boughtInStore(s.product)), usedBefore(plan, today, delivery, away), useBetween(plan, delivery, until, away));
+  const menu = opts.menu ?? plan;
+  const all = needLines(stock.filter((s) => !boughtInStore(s.product)), usedBefore(menu, today, delivery, away), useBetween(menu, delivery, until, away));
   const mainShop = plan.shop;
   const isOther = (l: NeedLine) => Boolean(mainShop && l.product.shop && l.product.shop !== mainShop);
   const lines = all.filter((l) => !isOther(l));
@@ -144,14 +163,15 @@ export interface StoreList {
  * siguientes hasta la próxima compra (store_every_days, 7 por defecto). El stock de hoy ya descuenta
  * las comidas de hoy, así que si la compra es hoy se suman de vuelta: lo comprado hoy también es para hoy.
  */
-export function storeList(plan: MealsPlan, stock: StockLine[], today: string, day: string, opts: { every?: number; away?: Set<string> } = {}): StoreList {
+export function storeList(plan: MealsPlan, stock: StockLine[], today: string, day: string, opts: { every?: number; away?: Set<string>; menu?: MenuAt } = {}): StoreList {
   const every = opts.every ?? plan.store_every_days ?? 7;
   const away = opts.away ?? new Set<string>();
   const until = addDays(day, every - 1);
+  const menu = opts.menu ?? plan;
   const before = day > today
-    ? (day > addDays(today, 1) ? useBetween(plan, addDays(today, 1), addDays(day, -1), away) : new Map<string, number>())
-    : new Map([...useBetween(plan, today, today, away)].map(([k, v]) => [k, -v] as [string, number]));
-  const lines = needLines(stock.filter((s) => boughtInStore(s.product)), before, useBetween(plan, day, until, away));
+    ? usedBefore(menu, today, day, away)
+    : new Map([...useBetween(menu, today, today, away)].map(([k, v]) => [k, -v] as [string, number]));
+  const lines = needLines(stock.filter((s) => boughtInStore(s.product)), before, useBetween(menu, day, until, away));
   return { day, until, lines, total: sumCost(lines) };
 }
 

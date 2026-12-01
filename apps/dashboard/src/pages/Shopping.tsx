@@ -2,8 +2,8 @@
 // La despensa se calcula con el menú: último recuento + compras − lo que el menú gasta cada día.
 import { useMemo, useState } from 'react';
 import { addDays, localDate } from '@shared/stats.ts';
-import { awayDates, isoWeekday, STORAGE_LABEL, weekSettings, type MealsPlan, type Product, type Storage } from '@shared/plans.ts';
-import { boughtInStore, estimateStock, formatQty, shoppingList, storeList, type NeedLine, type StockLine, type StockMove } from '@shared/shopping.ts';
+import { awayDates, isoWeekday, planFor, STORAGE_LABEL, weekSettings, type MealsPlan, type Product, type Storage } from '@shared/plans.ts';
+import { boughtInStore, estimateStock, formatQty, menuAtFrom, shoppingList, storeList, type MenuAt, type NeedLine, type StockLine, type StockMove } from '@shared/shopping.ts';
 import { weekStart } from '@shared/stats.ts';
 import { useStructure } from '../data';
 import { Link } from '../router';
@@ -42,25 +42,36 @@ export function Shopping({ tab }: { tab: Tab }) {
       </header>
       {meals ? (
         tab === 'lista' ? <ListTab meals={meals} today={today} preview={Boolean(plans.meals?.preview)} />
-          : tab === 'despensa' ? <PantryTab meals={meals} today={today} preview={Boolean(plans.meals?.preview)} />
+          : tab === 'despensa' ? <PantryTab meals={meals} today={today} />
             : <OrdersTab meals={meals} />
       ) : null}
     </main>
   );
 }
 
-/** Stock estimado hoy (sin consumo si el menú aún no ha empezado). */
-function useStock(meals: MealsPlan, today: string, preview: boolean, extra: StockMove[] = []): StockLine[] {
+/** Menú que rige cada día según las versiones activas (antes de la primera, no se gasta nada). */
+function useMenuAt(): MenuAt {
+  const p = usePlans();
+  return useMemo(() => menuAtFrom(p.plans), [p.plans]);
+}
+
+/** Menú de un día concreto: el que rige ese día, o el próximo si aún no ha empezado ninguno. */
+function useMealsOn(date: string, fallback: MealsPlan): { content: MealsPlan; name: string | null; from: string | null } {
   const p = usePlans();
   return useMemo(() => {
+    const r = planFor<MealsPlan>(p.plans, 'meals', date);
+    return r ? { content: r.content, name: r.row.name, from: r.row.valid_from } : { content: fallback, name: null, from: null };
+  }, [p.plans, date, fallback]);
+}
+
+/** Stock estimado hoy de los productos de `meals`; el consumo sigue el menú que rigió cada día. */
+function useStock(meals: MealsPlan, today: string, extra: StockMove[] = []): StockLine[] {
+  const p = usePlans();
+  const menu = useMenuAt();
+  return useMemo(() => {
     const away = awayDates(p.weeks, addDays(today, -400), addDays(today, 60));
-    const start = previewStart(p.plans, preview);
-    const moves = [...p.moves, ...extra];
-    if (!start) return estimateStock(meals, moves, today, away);
-    // Antes de que empiece el menú no se gasta nada: se calcula "como si hoy fuera" el día anterior al inicio.
-    const virtualToday = addDays(start, -1);
-    return estimateStock(meals, moves.map((m) => (m.local_date > virtualToday ? { ...m, local_date: virtualToday } : m)), virtualToday, away);
-  }, [meals, today, preview, p.moves, p.weeks, p.plans, extra]);
+    return estimateStock(meals, [...p.moves, ...extra], today, away, menu);
+  }, [meals, today, p.moves, p.weeks, extra, menu]);
 }
 
 function previewStart(plans: { kind: string; valid_from: string; status: string }[], preview: boolean): string | null {
@@ -80,8 +91,9 @@ function defaultDelivery(today: string, weeks: ReturnType<typeof usePlans>['week
   return addDays(today, 3);
 }
 
-function ListTab({ meals, today, preview }: { meals: MealsPlan; today: string; preview: boolean }) {
+function ListTab({ meals: todayMeals, today, preview }: { meals: MealsPlan; today: string; preview: boolean }) {
   const p = usePlans();
+  const menu = useMenuAt();
   const plans = usePlansFor(today);
   const startOfMenu = previewStart(p.plans, preview);
   const [delivery, setDelivery] = useState(() => {
@@ -91,10 +103,12 @@ function ListTab({ meals, today, preview }: { meals: MealsPlan; today: string; p
   // Lo ya pedido y no recibido cuenta como si llegara el día de su entrega.
   const incoming = useMemo<StockMove[]>(() => p.orders.filter((o) => o.status === 'ordered' && o.delivery_date <= delivery)
     .flatMap((o) => o.items.map((i) => ({ product: i.product, kind: 'purchase' as const, qty: i.amount, occurred_at: `${o.delivery_date}T09:00:00Z`, local_date: o.delivery_date }))), [p.orders, delivery]);
-  const stock = useStock(meals, today, preview, incoming);
+  // La lista sale del menú que rige el día de la entrega (puede ser una versión que aún no ha empezado).
+  const orderMenu = useMealsOn(delivery, todayMeals);
+  const meals = orderMenu.content;
+  const stock = useStock(meals, today, incoming);
   const away = useMemo(() => awayDates(p.weeks, today, addDays(delivery, 40)), [p.weeks, today, delivery]);
-  const from = startOfMenu && startOfMenu > today ? addDays(startOfMenu, -1) : today;
-  const list = useMemo(() => shoppingList(meals, stock, from, delivery < from ? addDays(from, 1) : delivery, { away }), [meals, stock, from, delivery, away]);
+  const list = useMemo(() => shoppingList(meals, stock, today, delivery <= today ? addDays(today, 1) : delivery, { away, menu }), [meals, stock, today, delivery, away, menu]);
   const [edits, setEdits] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -110,12 +124,18 @@ function ListTab({ meals, today, preview }: { meals: MealsPlan; today: string; p
   };
 
   const packs = (l: NeedLine) => edits[l.product.key] ?? l.packages;
-  const chosen = list.lines.filter((l) => packs(l) > 0);
+  // Los frescos de tienda no entran solos, pero se pueden añadir a mano (p. ej. si el día de la entrega no llegas a la tienda).
+  const fresh = useMemo<NeedLine[]>(() => meals.products.filter(boughtInStore)
+    .map((product) => ({ product, need: 0, atDelivery: 0, missing: 0, packages: 0, cost: 0, unknown: false })), [meals]);
+  const pool = [...list.lines, ...fresh];
+  const chosen = pool.filter((l) => packs(l) > 0);
   const total = Math.round(chosen.reduce((a, l) => a + packs(l) * (l.product.price ?? 0), 0) * 100) / 100;
   const unknown = list.lines.filter((l) => l.unknown).length;
-  const shown = [...list.lines].sort((a, b) => Number(packs(b) > 0) - Number(packs(a) > 0) || a.product.name.localeCompare(b.product.name, 'es'));
+  const byName = (a: NeedLine, b: NeedLine) => Number(packs(b) > 0) - Number(packs(a) > 0) || a.product.name.localeCompare(b.product.name, 'es');
+  const shown = [...list.lines, ...fresh.filter((l) => packs(l) > 0)].sort(byName);
   const groups = STORAGES.map((st) => ({ st, lines: shown.filter((l) => l.product.storage === st && packs(l) > 0) })).filter((g) => g.lines.length);
   const notNeeded = shown.filter((l) => packs(l) <= 0);
+  const freshOff = fresh.filter((l) => packs(l) <= 0).sort(byName);
   const pendingOrders = p.orders.filter((o) => o.status === 'ordered' && o.delivery_date <= delivery);
   const hasStore = meals.products.some(boughtInStore);
 
@@ -127,7 +147,7 @@ function ListTab({ meals, today, preview }: { meals: MealsPlan; today: string; p
           <span aria-hidden="true">{done ? '✓' : ''}</span>
         </button>
         <span className="shop-name">{l.product.name}</span>
-        <span className="shop-sub muted small">{l.unknown ? 'sin contar · ' : ''}faltan {formatQty(l.product, l.need)}</span>
+        <span className="shop-sub muted small">{boughtInStore(l.product) ? 'fresco: normalmente en tienda' : `${l.unknown ? 'sin contar · ' : ''}faltan ${formatQty(l.product, l.need)}`}</span>
         <span className="stepper" role="group" aria-label={l.product.name}>
           <button className="btn small ghost" aria-label={`Menos ${l.product.name}`} disabled={packs(l) <= 0} onClick={() => setEdits({ ...edits, [l.product.key]: Math.max(0, packs(l) - 1) })}>−</button>
           <span className="qty">{packs(l)}</span>
@@ -165,6 +185,7 @@ function ListTab({ meals, today, preview }: { meals: MealsPlan; today: string; p
       <section className="card">
         <label>Entrega del pedido<input type="date" value={delivery} min={addDays(today, 1)} onChange={(e) => { if (e.target.value) setDelivery(e.target.value); }} /></label>
         <p className="muted small">Cubre del {shortDate(list.delivery, { day: 'numeric', month: 'short' })} al {shortDate(list.until, { day: 'numeric', month: 'short' })} ({meals.cover_days ?? 14} días + {meals.buffer_days ?? 2} de margen){away.size ? ', sin contar los días fuera de casa' : ''}.</p>
+        {orderMenu.name && orderMenu.content !== todayMeals ? <p className="muted small">Con el menú que rige ese día: {orderMenu.name}.</p> : null}
         {pendingOrders.length ? <p className="muted small">Ya cuenta con {pendingOrders.length === 1 ? 'el pedido pendiente' : `${pendingOrders.length} pedidos pendientes`} del {pendingOrders.map((o) => shortDate(o.delivery_date, { day: 'numeric', month: 'short' })).join(', ')}.</p> : null}
         {unknown ? <p className="banner">{unknown} {unknown === 1 ? 'producto no se ha contado nunca' : 'productos no se han contado nunca'}: se supone que no hay nada. <Link to="/compra/despensa">Contar la despensa</Link></p> : null}
       </section>
@@ -182,6 +203,13 @@ function ListTab({ meals, today, preview }: { meals: MealsPlan; today: string; p
           <details className="later">
             <summary className="muted small">No hace falta esta vez ({notNeeded.length})</summary>
             <ul className="list shop-list">{notNeeded.map(row)}</ul>
+          </details>
+        ) : null}
+        {freshOff.length ? (
+          <details className="later">
+            <summary className="muted small">Añadir frescos al pedido ({freshOff.length})</summary>
+            <p className="muted small">Por si el día de la entrega aún no puedes ir a la tienda.</p>
+            <ul className="list shop-list">{freshOff.map(row)}</ul>
           </details>
         ) : null}
         <p className="total"><span className="grow">Total estimado</span><strong>{fmtChf(total)}</strong></p>
@@ -207,18 +235,21 @@ function ListTab({ meals, today, preview }: { meals: MealsPlan; today: string; p
         </section>
       ) : null}
 
-      {hasStore ? <StoreCard meals={meals} today={today} from={from} stock={stock} startOfMenu={startOfMenu} /> : null}
+      {hasStore ? <StoreCard todayMeals={todayMeals} today={today} startOfMenu={startOfMenu} /> : null}
     </>
   );
 }
 
 /** Compra semanal en tienda de los frescos (buy "tienda"): lo que hace falta hasta la siguiente. */
-function StoreCard({ meals, today, from, stock, startOfMenu }: { meals: MealsPlan; today: string; from: string; stock: StockLine[]; startOfMenu: string | null }) {
+function StoreCard({ todayMeals, today, startOfMenu }: { todayMeals: MealsPlan; today: string; startOfMenu: string | null }) {
   const p = usePlans();
+  const menu = useMenuAt();
   const [day, setDay] = useState(() => (startOfMenu && startOfMenu > today ? startOfMenu : today));
+  const meals = useMealsOn(day, todayMeals).content;
+  const stock = useStock(meals, today);
   const every = meals.store_every_days ?? 7;
   const away = useMemo(() => awayDates(p.weeks, today, addDays(day, every + 7)), [p.weeks, today, day, every]);
-  const list = useMemo(() => storeList(meals, stock, from, day < from ? from : day, { away }), [meals, stock, from, day, away]);
+  const list = useMemo(() => storeList(meals, stock, today, day < today ? today : day, { away, menu }), [meals, stock, today, day, away, menu]);
   const [edits, setEdits] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -285,9 +316,9 @@ function StoreCard({ meals, today, from, stock, startOfMenu }: { meals: MealsPla
   );
 }
 
-function PantryTab({ meals, today, preview }: { meals: MealsPlan; today: string; preview: boolean }) {
+function PantryTab({ meals, today }: { meals: MealsPlan; today: string }) {
   const p = usePlans();
-  const stock = useStock(meals, today, preview);
+  const stock = useStock(meals, today);
   const [counting, setCounting] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
