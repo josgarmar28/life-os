@@ -191,7 +191,10 @@ test('compra: contar la despensa, lista de lo que falta, pedir y recibir', async
   await page.getByRole('navigation', { name: 'Compra' }).getByRole('link', { name: 'Lista' }).click();
   const falta = card(page, 'Pedido tienda');
   await expect(falta).toContainText('Tomate triturado');
-  await expect(falta).not.toContainText('Yogur');
+  await expect(falta.locator('.shop-group', { hasText: 'Yogur' })).toHaveCount(0);
+  // Un fresco se puede añadir a mano al pedido (por si ese día no llegas a la tienda).
+  await falta.getByText('Añadir frescos al pedido (1)').click();
+  await expect(falta.getByRole('group', { name: 'Yogur' }).locator('.qty')).toHaveText('0');
   // Los frescos van aparte: compra en tienda para 7 días. Hay 4 botes y se come 1 al día, así que faltan 2 botes.
   const frescos = card(page, 'Frescos en tienda');
   await expect(frescos.getByRole('group', { name: 'Yogur' }).locator('.qty')).toHaveText('2');
