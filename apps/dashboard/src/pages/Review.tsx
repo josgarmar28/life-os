@@ -64,6 +64,14 @@ export function Review({ date }: { date?: string }) {
             </section>
           ) : null}
 
+          {review.kcal_filter && review.has_data ? (
+            <section className="card" aria-label="Ajuste de kcal">
+              <h2>🎯 ¿Cuenta para ajustar las kcal?</h2>
+              {review.kcal_filter.lines.map((l, k) => k === 0 ? <p key={l}><strong>{l}</strong></p> : <p key={l} className="small">{l}</p>)}
+              <p className="muted small">Filtro de nutrición (§3c): limpia con 12 de 14 comidas según el plan; las semanas atípicas no cuentan.</p>
+            </section>
+          ) : null}
+
           {review.sections.map((sec) => (sec.metrics.some((m) => m.avg !== null) || sec.lines.length) ? (
             <section className="card" key={sec.key} aria-label={sec.title}>
               <h2>{sec.icon} {sec.title}</h2>

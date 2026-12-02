@@ -43,8 +43,16 @@ function Chips({ options, value, multi, label, onChange }: { options: Option[]; 
   );
 }
 
+/** Un entero con pocos valores (p. ej. 0 a 2 comidas) se contesta con un toque, como una escala. */
+export const isSmallInteger = (f: { type: FieldType; min?: number | null; max?: number | null }) =>
+  f.type === 'integer' && f.min !== null && f.min !== undefined && f.max !== null && f.max !== undefined && f.max - f.min <= 4;
+
 export function ScalarInput(p: ScalarProps) {
   const v = typeof p.value === 'string' ? p.value : '';
+  if (!p.compact && isSmallInteger(p)) {
+    const opts = Array.from({ length: p.max! - p.min! + 1 }, (_, i) => ({ value: String(p.min! + i) }));
+    return <Chips options={opts} value={v} label={p.label} onChange={p.onChange} />;
+  }
   switch (p.type) {
     case 'scale': {
       const lo = p.min ?? 1;

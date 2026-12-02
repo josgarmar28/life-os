@@ -128,3 +128,71 @@ describe('revisión semanal', () => {
     expect(done.review_form?.done).toBe(true);
   });
 });
+
+describe('revisión semanal: filtro de nutrición antes de tocar las kcal (§3c)', () => {
+  const kf = [...fields, field('dia', 'comidas_plan', 'integer'), field('dia', 'comidas_libres', 'integer'), field('dia', 'plan_social', 'boolean'), field('manana', 'estres', 'scale')];
+  const kb = (over: Partial<ReviewInput> = {}) => base({ fields: kf, today: '2027-01-18', ...over });
+  /** Siete días desde `from` con estas comidas según el plan (2 = almuerzo y cena). */
+  const week = (from: string, plan: number[], extra: Record<string, unknown>[] = []) =>
+    plan.map((v, k) => entry('dia', addDaysTest(from, k), { comidas_plan: v, ...(extra[k] ?? {}) }));
+
+  it('sin el campo de cumplimiento no hay filtro', () => {
+    expect(buildReview(base()).kcal_filter).toBeNull();
+  });
+
+  it('12 de 14 es semana limpia y cuenta las semanas limpias seguidas', () => {
+    const r = buildReview(kb({ entries: [...week('2027-01-04', [2, 2, 2, 2, 2, 2, 2]), ...week('2027-01-11', [2, 2, 2, 0, 2, 2, 2])] }));
+    const f = r.kcal_filter!;
+    expect(f.verdict).toBe('limpia');
+    expect(f.compliance).toMatchObject({ done: 12, of: 14, days: 7 });
+    expect(f.clean_streak).toBe(2);
+    expect(f.lines[0]).toBe('Semana limpia.');
+    expect(f.lines.join(' ')).toContain('12 de 14 almuerzos y cenas (86 %)');
+    expect(f.lines.join(' ')).toContain('2 semanas limpias seguidas');
+  });
+
+  it('por debajo del 80 % no es limpia y pide buscar la causa antes de recortar', () => {
+    const f = buildReview(kb({ entries: week('2027-01-11', [2, 1, 2, 1, 2, 1, 2]) })).kcal_filter!;
+    expect(f.verdict).toBe('no_limpia');
+    expect(f.clean_streak).toBe(0);
+    expect(f.lines.join(' ')).toContain('averiguar la causa');
+  });
+
+  it('semana atípica: 3 comidas libres, visita o enfermedad; no cuenta para las kcal', () => {
+    const libres = buildReview(kb({ entries: week('2027-01-11', [2, 2, 2, 2, 2, 1, 1], [{}, {}, {}, {}, { comidas_libres: 1, plan_social: true }, { comidas_libres: 1 }, { comidas_libres: 1 }]) })).kcal_filter!;
+    expect(libres.verdict).toBe('atipica');
+    expect(libres.free_meals).toBe(3);
+    expect(libres.social_days).toBe(1);
+    expect(libres.atypical).toEqual(['3 comidas libres']);
+    expect(libres.lines.join(' ')).toContain('1 día con plan social');
+    const visita = buildReview(kb({ trips: [trip({ kind: 'visita', date_from: '2027-01-15', date_to: '2027-01-17' })], entries: week('2027-01-11', [2, 2, 2, 2, 2, 2, 2]) })).kcal_filter!;
+    expect(visita.atypical).toEqual(['visita']);
+    const enfermo = buildReview(kb({ entries: [...week('2027-01-11', [2, 2, 2, 2, 2, 2, 2]), entry('manana', '2027-01-12', { calidad: 2, etiquetas: ['enfermedad'] })] })).kcal_filter!;
+    expect(enfermo.verdict).toBe('atipica');
+    expect(enfermo.atypical).toEqual(['enfermedad']);
+  });
+
+  it('sueño o estrés malos: el recorte se aplaza una semana', () => {
+    const noche = (d: string, calidad: number, estres: number) => entry('manana', d, { calidad, estres });
+    const f = buildReview(kb({ entries: [...week('2027-01-11', [2, 2, 2, 2, 2, 2, 2]), noche('2027-01-11', 4, 2), noche('2027-01-12', 4, 2), noche('2027-01-13', 2, 4), noche('2027-01-14', 4, 4)] })).kcal_filter!;
+    expect(f.verdict).toBe('limpia');
+    expect(f.sleep).toMatchObject({ bad_days: 3, days: 4, bad: true });
+    expect(f.lines.join(' ')).toContain('se aplaza 1 semana');
+    const ok = buildReview(kb({ entries: [noche('2027-01-11', 4, 4), noche('2027-01-12', 3, 4)] })).kcal_filter!;
+    expect(ok.sleep.bad).toBe(false);
+  });
+
+  it('semana en curso: dice cuántos días faltan y la racha cuenta hasta la anterior', () => {
+    const f = buildReview(kb({ today: '2027-01-14', entries: [...week('2027-01-04', [2, 2, 2, 2, 2, 2, 2]), ...week('2027-01-11', [2, 2, 2])] })).kcal_filter!;
+    expect(f.verdict).toBe('incompleta');
+    expect(f.lines[0]).toBe('Semana en curso.');
+    expect(f.lines.join(' ')).toContain('faltan 4 días por registrar');
+    expect(f.clean_streak).toBe(1);
+  });
+});
+
+function addDaysTest(d: string, k: number) {
+  const x = new Date(`${d}T12:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + k);
+  return x.toISOString().slice(0, 10);
+}

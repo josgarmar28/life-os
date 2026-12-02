@@ -37,8 +37,27 @@ export interface Clash {
   text: string;
 }
 
+/**
+ * Filtro de contexto antes de tocar las kcal (nutrición §3c, aprobado el 2-dic-2026): si la semana es «limpia»
+ * (≥ 85 % de los 14 almuerzos y cenas según el plan), si es atípica (viaje, visita, ≥ 3 comidas libres,
+ * enfermedad) y cómo fueron el sueño y el estrés. Umbrales a calibrar con sus datos.
+ */
+export interface KcalFilter {
+  verdict: 'limpia' | 'no_limpia' | 'atipica' | 'incompleta' | 'sin_datos';
+  /** Almuerzos y cenas según el plan sobre los días registrados (2 por día); pct de 0 a 1. */
+  compliance: { done: number; of: number; days: number; pct: number | null } | null;
+  free_meals: number | null;
+  social_days: number | null;
+  atypical: string[];
+  sleep: { calidad: number | null; estres: number | null; bad_days: number; days: number; bad: boolean };
+  /** Semanas limpias seguidas que acaban en esta (o en la anterior si esta aún no está completa). */
+  clean_streak: number;
+  lines: string[];
+}
+
 export interface Review {
   week: { start: string; end: string; elapsed: number };
+  kcal_filter: KcalFilter | null;
   atypical: AtypicalDay[];
   sections: ReviewSection[];
   crosses: string[];
@@ -71,6 +90,15 @@ export const reviewRange = (date: string) => {
 };
 
 const SHORT_NIGHTS = 2;
+// Nutrición §3c (umbrales [H]): limpia ≥ 85 % (12 de 14), investigar < 80 %, atípica con ≥ 3 comidas libres;
+// día malo de sueño o estrés con calidad o estrés ≤ 2 (estrés: 5 = nada), semana mala con 3 días así o media < 3.
+const CLEAN = 0.85;
+const INVESTIGATE = 0.8;
+const FREE_MEALS_ATYPICAL = 3;
+const BAD_SCORE = 2;
+const BAD_DAYS = 3;
+const BAD_AVG = 3;
+const pct = (v: number) => `${Math.round(v * 100)} %`;
 const MIN_PAIRS = 5;
 
 const dateOf = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -212,6 +240,87 @@ export function buildReview(i: ReviewInput): Review {
     sections.push({ key: 'proyectos', title: 'Proyectos y francés', icon: '🚀', lines: [], metrics: keep(metric(rev, 'horas_frances', 'Horas de francés', 'h'), metric(emp, 'horas', 'Horas de empresa', 'h')) });
   }
 
+  // --- ¿Cuenta esta semana para ajustar las kcal? (nutrición §3c) ---
+  const nutri = form('nutricion', 'dia');
+  const planFld = field(nutri, 'comidas_plan');
+  const freeFld = field(nutri, 'comidas_libres');
+  const socialFld = field(nutri, 'plan_social');
+  const calFld = field(manana, 'calidad');
+  const estFld = field(manana, 'estres');
+  const filterOf = (ws: string): Omit<KcalFilter, 'clean_streak' | 'lines'> => {
+    const we = addDays(ws, 6);
+    const series = (f: Form | undefined, fld: Field | undefined) => (fld ? fieldSeries(fld, entriesOf(f), ws, we) : []);
+    const planned = series(nutri, planFld).map((x) => Math.max(0, Math.min(2, x.value)));
+    const compliance = planFld ? { done: planned.reduce((a, b) => a + b, 0), of: planned.length * 2, days: planned.length, pct: planned.length ? planned.reduce((a, b) => a + b, 0) / (planned.length * 2) : null } : null;
+    const free = series(nutri, freeFld);
+    const free_meals = freeFld ? free.reduce((a, x) => a + x.value, 0) : null;
+    const social_days = socialFld ? new Set(entriesOf(nutri).filter((e) => e.local_date >= ws && e.local_date <= we && e.data.plan_social === true).map((e) => e.local_date)).size : null;
+
+    const atypical: string[] = [];
+    for (const t of i.trips.filter((x) => x.status !== 'cancelled' && x.date_from <= we && x.date_to >= ws)) {
+      const txt = t.kind === 'espana' ? 'viaje a España' : 'visita';
+      if (!atypical.includes(txt)) atypical.push(txt);
+    }
+    const tags = new Set(entriesOf(manana).filter((e) => e.local_date >= ws && e.local_date <= we).flatMap((e) => (Array.isArray(e.data.etiquetas) ? e.data.etiquetas : [])));
+    if (tags.has('viaje') && !atypical.some((a) => a.startsWith('viaje'))) atypical.push('viaje');
+    if (tags.has('enfermedad')) atypical.push('enfermedad');
+    if (tags.has('atipico')) atypical.push('día atípico');
+    if (free_meals !== null && free_meals >= FREE_MEALS_ATYPICAL) atypical.push(`${free_meals} comidas libres`);
+
+    const cal = series(manana, calFld);
+    const est = series(manana, estFld);
+    const days = new Set([...cal, ...est].map((x) => x.date));
+    const bad_days = [...days].filter((d) => cal.some((x) => x.date === d && x.value <= BAD_SCORE) || est.some((x) => x.date === d && x.value <= BAD_SCORE)).length;
+    const calidad = mean(cal.map((x) => x.value));
+    const estres = mean(est.map((x) => x.value));
+    const sleep = { calidad, estres, bad_days, days: days.size, bad: bad_days >= BAD_DAYS || (calidad !== null && calidad < BAD_AVG) || (estres !== null && estres < BAD_AVG) };
+
+    const verdict: KcalFilter['verdict'] = !compliance || (!compliance.days && !atypical.length) ? 'sin_datos'
+      : atypical.length ? 'atipica'
+        : compliance.days < 7 ? 'incompleta'
+          : compliance.pct! >= CLEAN ? 'limpia' : 'no_limpia';
+    return { verdict, compliance, free_meals, social_days, atypical, sleep };
+  };
+  let kcal_filter: KcalFilter | null = null;
+  if (nutri && planFld) {
+    const f = filterOf(start);
+    // Racha: semanas limpias seguidas que acaban en esta; si esta aún no está completa, en la anterior.
+    let clean_streak = 0;
+    for (let k = f.verdict === 'incompleta' && i.today <= end ? 1 : 0; k <= 4; k++) {
+      if ((k === 0 ? f : filterOf(addDays(start, -7 * k))).verdict !== 'limpia') break;
+      clean_streak++;
+    }
+    const lines: string[] = [];
+    const c = f.compliance!;
+    if (c.days) {
+      const missing = 7 - c.days;
+      lines.push(`Cumplimiento del plan: ${c.done} de ${c.of} almuerzos y cenas (${pct(c.pct!)})${missing ? `; faltan ${missing} ${missing === 1 ? 'día' : 'días'} por registrar` : ''}.`);
+      if (c.pct! < INVESTIGATE) lines.push('Por debajo del 80 %: antes de tocar las kcal, averiguar la causa (hambre, aburrimiento o logística). No se recorta.');
+    } else lines.push('Cumplimiento del plan: sin registrar todavía («Almuerzo y cena según el plan» en el registro de comida).');
+    const ctx = [
+      f.free_meals !== null ? `${f.free_meals} ${f.free_meals === 1 ? 'comida libre' : 'comidas libres'} o fuera` : null,
+      f.social_days !== null ? `${f.social_days} ${f.social_days === 1 ? 'día' : 'días'} con plan social` : null,
+    ].filter(Boolean);
+    if (ctx.length) lines.push(`${ctx.join(' · ')}.`);
+    if (f.atypical.length) lines.push(`Semana atípica (${f.atypical.join(', ')}): se registra, pero no se usa para subir ni bajar kcal.`);
+    if (f.sleep.days) {
+      const parts = [f.sleep.calidad !== null ? `calidad ${num(f.sleep.calidad)}` : null, f.sleep.estres !== null ? `estrés ${num(f.sleep.estres)} (5 = nada)` : null].filter(Boolean);
+      lines.push(`Sueño y estrés: ${parts.join(', ')} de media; ${f.sleep.bad_days} ${f.sleep.bad_days === 1 ? 'día malo' : 'días malos'}.${f.sleep.bad ? ' Semana mala: si tocaba recortar, se aplaza 1 semana.' : ''}`);
+    }
+    const verdictText: Record<KcalFilter['verdict'], string> = {
+      limpia: 'Semana limpia.',
+      no_limpia: 'Semana no limpia (menos del 85 %): no cuenta para ajustar las kcal.',
+      atipica: 'Semana atípica: no cuenta para ajustar las kcal.',
+      incompleta: i.today <= end ? 'Semana en curso.' : 'Semana sin registrar entera: no cuenta para ajustar las kcal.',
+      sin_datos: 'Sin datos de cumplimiento esta semana.',
+    };
+    lines.unshift(verdictText[f.verdict]);
+    lines.push(clean_streak >= 2
+      ? `${clean_streak} semanas limpias seguidas: ya se pueden mirar las señales para ajustar las kcal (si han pasado 2 semanas desde el último cambio).`
+      : `Semanas limpias seguidas: ${clean_streak}. Hacen falta 2 para tocar las kcal.`);
+    kcal_filter = { ...f, clean_streak, lines };
+  }
+
   // --- Cruces: solo números, sin conclusiones ---
   const crosses: string[] = [];
   {
@@ -266,6 +375,7 @@ export function buildReview(i: ReviewInput): Review {
   const has_data = i.entries.some((e) => e.local_date >= prevStart && e.local_date <= end);
   return {
     week: { start, end, elapsed },
+    kcal_filter,
     atypical, sections, crosses, clashes,
     review_form: revForm ? { area: 'planificacion', form: 'revision', done: inWeek(revForm).length > 0 } : null,
     has_data,
