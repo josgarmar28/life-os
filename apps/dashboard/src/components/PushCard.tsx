@@ -3,10 +3,13 @@ import { useEffect, useState } from 'react';
 import { fromB64url } from '@shared/webpush.ts';
 import { explainError, rpc, supabase } from '../supabase';
 import { useAsync } from '../data';
+import { shortDate } from '../plans';
 
 interface Reminder { key: 'dia' | 'semana'; enabled: boolean; at: string; days: number[] }
 interface Settings {
   public_key: string | null;
+  /** Sin avisos programados antes de este día (YYYY-MM-DD); ese día se reanudan solos. */
+  paused_until: string | null;
   subscriptions: { id: string; endpoint: string; label: string; created_at: string; last_ok_at: string | null }[];
   reminders: Reminder[];
 }
@@ -137,6 +140,23 @@ export function PushCard() {
     }
   }
 
+  // Pausa: hasta el día elegido no sale ningún aviso programado; ese día vuelven solos.
+  const today = new Date().toISOString().slice(0, 10);
+  const pausedUntil = s?.paused_until && s.paused_until > today ? s.paused_until : null;
+  const [pauseDate, setPauseDate] = useState('');
+  async function pause(until: string | null) {
+    setBusy(true);
+    try {
+      await rpc('save_push_pause', { p_until: until });
+      await settings.reload();
+      setPauseDate('');
+    } catch (e) {
+      setMsg(explainError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="card push-card" aria-labelledby="push-h">
       <h2 id="push-h">Avisos</h2>
@@ -159,6 +179,17 @@ export function PushCard() {
       {others.length ? <p className="muted small">También activados en: {others.map((x) => x.label || 'otro dispositivo').join(', ')}.</p> : null}
       {msg ? <p className="small" role="status">{msg}</p> : keyError && !here && can ? <p className="small muted" role="status">{keyError}</p> : null}
 
+      {s ? (pausedUntil ? (
+        <div className="row gap wrap push-pause">
+          <p className="banner grow">En pausa hasta el {shortDate(pausedUntil, { weekday: 'long', day: 'numeric', month: 'long' })}: ese día vuelven solos.</p>
+          <button type="button" className="btn small ghost" disabled={busy} onClick={() => void pause(null)}>Quitar la pausa</button>
+        </div>
+      ) : (
+        <div className="row gap wrap push-pause">
+          <label className="grow small">Pausar hasta<input type="date" value={pauseDate} min={today} onChange={(e) => setPauseDate(e.target.value)} /></label>
+          <button type="button" className="btn small" disabled={busy || !pauseDate || pauseDate <= today} onClick={() => void pause(pauseDate)}>Pausar</button>
+        </div>
+      )) : null}
       {s ? (
         <ul className="reminders">
           {reminders.map((r) => {

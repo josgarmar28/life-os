@@ -25,3 +25,18 @@ test('avisos: activar desde Ajustes y elegir horas y días', async ({ page }) =>
   await expect.poll(() => sql(`select enabled::text from core.push_reminder where key = 'dia'`)).toBe('false');
   await expect(card.getByLabel('Hora de Empezar el día')).toBeDisabled();
 });
+
+test('avisos: pausar hasta una fecha y quitar la pausa', async ({ page }) => {
+  sql(`update core.push_config set paused_until = null where singleton`);
+  await login(page);
+  await page.goto('/ajustes');
+  const card = page.locator('.push-card');
+  const until = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  await card.getByLabel('Pausar hasta').fill(until);
+  await card.getByRole('button', { name: 'Pausar', exact: true }).click();
+  await expect(card.getByText(/En pausa hasta el/)).toBeVisible();
+  expect(sql(`select paused_until::text from core.push_config`)).toBe(until);
+  await card.getByRole('button', { name: 'Quitar la pausa' }).click();
+  await expect(card.getByLabel('Pausar hasta')).toBeVisible();
+  expect(sql(`select coalesce(paused_until::text, 'none') from core.push_config`)).toBe('none');
+});
