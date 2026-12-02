@@ -322,7 +322,7 @@ export const TOOLS: Tool[] = [
   {
     name: 'lifeos_review',
     title: 'Revisión semanal',
-    description: 'Los mismos números que la pantalla "Revisión semanal" del dashboard (solo lectura): por área (cuerpo, sueño, entreno, nutrición, gasto registrado, proyectos y francés) la media de la semana frente a la anterior SIN contar los días de viaje o atípicos, las molestias repetidas, un cruce sueño-energía solo con cinco noches o más, y lo que choca en la semana siguiente (entregas en días fuera, viajes y su checklist, teletrabajo sin elegir, pedido de Migros pendiente). Úsalo al revisar la semana con él: lee los números, separa lo que dicen de lo que infieres y no cambies planes sin lifeos_propose_change.',
+    description: 'Los mismos números que la pantalla "Revisión semanal" del dashboard (solo lectura): por área (cuerpo, sueño, entreno, nutrición, gasto registrado, proyectos y francés) la media de la semana frente a la anterior SIN contar los días de viaje o atípicos, las molestias repetidas, un cruce sueño-energía solo con cinco noches o más, el filtro de nutrición antes de tocar las kcal (kcal_filter: cumplimiento sobre 14 almuerzos y cenas, semana limpia ≥ 85 %, atípica, sueño y estrés, semanas limpias seguidas), y lo que choca en la semana siguiente (entregas en días fuera, viajes y su checklist, teletrabajo sin elegir, pedido de Migros pendiente). Úsalo al revisar la semana con él: lee los números, separa lo que dicen de lo que infieres y no cambies planes sin lifeos_propose_change.',
     inputSchema: {
       type: 'object',
       properties: { date: { type: 'string', description: 'Cualquier día de la semana a revisar, YYYY-MM-DD (por defecto, la semana actual en su zona horaria).' } },
@@ -349,6 +349,11 @@ export const TOOLS: Tool[] = [
       return {
         ...review,
         timezone: tz,
+        kcal_filter: review.kcal_filter ? {
+          ...review.kcal_filter,
+          compliance: review.kcal_filter.compliance ? { ...review.kcal_filter.compliance, pct: r2(review.kcal_filter.compliance.pct) } : null,
+          sleep: { ...review.kcal_filter.sleep, calidad: r2(review.kcal_filter.sleep.calidad), estres: r2(review.kcal_filter.sleep.estres) },
+        } : null,
         sections: review.sections.map((sec) => ({ ...sec, metrics: sec.metrics.map((m) => ({ ...m, avg: r2(m.avg), prev: r2(m.prev), delta: r2(m.delta) })) })),
       };
     },

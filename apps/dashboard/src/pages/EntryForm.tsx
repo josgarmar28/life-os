@@ -6,7 +6,7 @@ import { Link, navigate } from '../router';
 import { api, explainError, rpc } from '../supabase';
 import { sendFull } from '../outbox';
 import { showToast } from '../toast';
-import { ScalarInput, TableInput } from '../components/FieldInput';
+import { isSmallInteger, ScalarInput, TableInput } from '../components/FieldInput';
 import { fromData, toPayload, type Cell, type FormState, type Row } from '../values';
 
 /** Siguiente registro del recorrido ("Empezar el día"): solo rutas de la propia app. */
@@ -79,9 +79,9 @@ export function EntryForm({ areaSlug, formSlug, entryId }: { areaSlug: string; f
 
   // Formularios largos (p. ej. el registro de mañana): primero lo que se contesta con un toque y lo
   // obligatorio; lo que hay que escribir (datos de Zepp, horas, notas) va en "Más detalles".
-  // A la vista solo lo obligatorio y las escalas de 1 toque (calidad, energía, estrés…); el resto, plegado.
+  // A la vista solo lo obligatorio y lo de 1 toque (escalas y enteros cortos: calidad, estrés, comidas según el plan…); el resto, plegado.
   const split = fields.length >= 8 && !hasTable;
-  const primary = split ? fields.filter((f) => f.required || f.type === 'scale') : fields;
+  const primary = split ? fields.filter((f) => f.required || f.type === 'scale' || isSmallInteger(f)) : fields;
   const secondary = split ? fields.filter((f) => !primary.includes(f)) : [];
   const filled = (f: (typeof fields)[number]) => { const v = state[f.key]; return Array.isArray(v) ? v.length > 0 : v !== '' && v !== null && v !== undefined; };
   const renderField = (f: (typeof fields)[number]) => (

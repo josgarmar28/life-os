@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { card, ensureOwner, login, setOwnerPassword } from './helpers';
+import { card, ensureOwner, login, setOwnerPassword, sql } from './helpers';
 
 // Revisión semanal: una pantalla con la semana de todas las áreas y lo que choca en la siguiente.
 test.beforeAll(async () => {
@@ -39,4 +39,24 @@ test('revisión semanal: cifras de la semana, enlaces y semana que viene', async
   await page.goto('/semana');
   await page.getByRole('link', { name: 'Abrir la revisión semanal' }).click();
   await expect(page.getByRole('heading', { name: 'Revisión semanal' })).toBeVisible();
+});
+
+test('revisión semanal: filtro de nutrición antes de tocar las kcal', async ({ page }) => {
+  // El campo nuevo lo crea él al aprobar la propuesta; aquí se añade directamente.
+  sql(`insert into core.field (form_id, key, label, type, min, max, sort_order)
+       select f.id, 'comidas_plan', 'Almuerzo y cena según el plan', 'integer', 0, 2, 15
+       from core.form f join core.area a on a.id = f.area_id where a.slug = 'nutricion' and f.slug = 'dia'
+       on conflict (form_id, key) do nothing`);
+  await login(page);
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+  await page.goto('/a/nutricion/dia/nuevo');
+  await page.getByRole('radiogroup', { name: '¿Seguiste el menú?' }).getByRole('radio').first().click();
+  await page.getByRole('radiogroup', { name: 'Almuerzo y cena según el plan' }).getByRole('radio', { name: '2' }).click();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByRole('heading', { name: 'Nutrición' })).toBeVisible();
+
+  await page.goto(`/revision/${today}`);
+  const kcal = page.getByRole('region', { name: 'Ajuste de kcal' });
+  await expect(kcal).toContainText('2 de 2 almuerzos y cenas (100 %)');
+  await expect(kcal).toContainText('Semanas limpias seguidas: 0');
 });
