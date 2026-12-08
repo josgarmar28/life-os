@@ -818,7 +818,7 @@ export const TOOLS: Tool[] = [
       + 'field.save {area, form, key, label, type, help?, unit?, min?, max?, step?, options? [{value,label}], columns? [{key,label,type,unit?,min?,max?,required?,options?}], required?, on_overview?, sort_order?}; '
       + 'form.archive {area, form}; field.archive {area, form, key}; note {text} para una recomendación sin cambios; '
       + 'plan.save {kind (schedule|training|meals), name, valid_from YYYY-MM-DD, content} crea una versión nueva y completa de un plan (parte de lifeos_plan y cambia solo lo necesario; content con el mismo formato). '
-      + 'Tipos: number, integer, scale, boolean, text, choice, multi, date, time, duration (minutos), table. Las claves son minúsculas con guiones bajos. La clave y el tipo de un campo existente no cambian: archívalo y crea otro.',
+      + 'Tipos: number, integer, scale, boolean, text, choice, multi, date, time, duration (minutos), table. Los slugs de área y cuestionario van en minúsculas con guiones (pruebas-flexibilidad); las claves de campo, en minúsculas con guiones bajos (hombro_izq). La clave y el tipo de un campo existente no cambian: archívalo y crea otro.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -838,6 +838,12 @@ export const TOOLS: Tool[] = [
         if (typeof x.valid_from !== 'string' || !isDate(x.valid_from)) throw new ToolError('plan.save: valid_from debe ser YYYY-MM-DD.');
         const errors = validatePlan(x.kind as PlanKind, x.content);
         if (errors.length) throw new ToolError(`plan.save: el plan no es válido:\n- ${errors.slice(0, 20).join('\n- ')}`);
+      }
+      // Mismas reglas que la base de datos: mejor avisar ahora que al aprobar (el 8-dic falló una así).
+      if (args.kind === 'area.save' || args.kind === 'form.save' || args.kind === 'field.save') {
+        const x = (args.payload ?? {}) as Record<string, unknown>;
+        const errors = structureNameErrors(args.kind, x);
+        if (errors.length) throw new ToolError(`${args.kind}: ${errors.join(' ')}`);
       }
       const id = await api.rpc<string>('create_proposal', {
         p_kind: str(args.kind, 'kind', true),
@@ -939,4 +945,25 @@ export async function handleBody(body: unknown, ctx: Ctx): Promise<unknown | nul
     return out.length ? out : null;
   }
   return handleMessage(body as JsonRpcRequest, ctx);
+}
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const KEY = /^[a-z][a-z0-9_]{0,39}$/;
+
+/** Slugs con guiones y claves con guiones bajos, como exigen core.area, core.form y core.field. */
+export function structureNameErrors(kind: string, x: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  const slug = (v: unknown, what: string) => {
+    if (typeof v === 'string' && (!SLUG.test(v) || v.length > 40)) out.push(`El slug ${what} «${v}» solo admite minúsculas, números y guiones (p. ej. pruebas-flexibilidad).`);
+  };
+  const key = (v: unknown) => {
+    if (typeof v === 'string' && !KEY.test(v)) out.push(`La clave «${v}» debe empezar por letra y llevar solo minúsculas, números y guiones bajos (p. ej. hombro_izq).`);
+  };
+  if (kind === 'area.save') slug(x.slug, 'del área');
+  if (kind === 'form.save') {
+    slug(x.slug, 'del cuestionario');
+    if (Array.isArray(x.fields)) for (const f of x.fields as Record<string, unknown>[]) key(f?.key);
+  }
+  if (kind === 'field.save') key(x.key);
+  return out;
 }
