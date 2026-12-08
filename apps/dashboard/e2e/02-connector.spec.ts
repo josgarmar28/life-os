@@ -109,6 +109,13 @@ test('conector de Claude: OAuth con consentimiento, lectura, registro y propuest
     rationale: 'Seguimiento semanal de cintura en 10 s.',
   });
   expect(prop.isError, prop.content[0].text).toBe(false);
+  // Un slug con guion bajo se rechaza al proponer, no al aprobar.
+  const badSlug = await tool(tok.access_token, 'lifeos_propose_change', {
+    kind: 'form.save', payload: { area: 'cuerpo', slug: 'cintura_mal', name: 'Mal', cadence: 'weekly', fields: [{ key: 'Mal-Clave', label: 'x', type: 'number' }] }, rationale: 'x',
+  });
+  expect(badSlug.isError).toBe(true);
+  expect(badSlug.content[0].text).toContain('pruebas-flexibilidad');
+  expect(badSlug.content[0].text).toContain('hombro_izq');
   await page.goto('/propuestas');
   const pending = page.locator('section.card').filter({ hasText: 'Seguimiento semanal de cintura' });
   await expect(pending).toBeVisible();
