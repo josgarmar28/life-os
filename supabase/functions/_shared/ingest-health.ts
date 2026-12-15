@@ -42,7 +42,7 @@ const ASLEEP_STAGES = new Set([
   'lent', 'profond', 'sommeil paradoxal', 'paradoxal', 'sommeil', 'sommeil léger', 'léger', 'leger', 'sommeil profond', 'sommeil lent',
   'ligero', 'profundo', 'sueño', 'sueño ligero', 'sueño profundo', 'sueño rem', 'dormido',
 ]);
-const AWAKE_STAGES = new Set(['awake', 'éveil', 'eveil', 'réveil', 'reveil', 'despierto', 'despertar', 'en vigilia']);
+const AWAKE_STAGES = new Set(['awake', 'réveillé', 'reveille', 'éveil', 'eveil', 'réveil', 'reveil', 'despierto', 'despertar', 'en vigilia']);
 const IN_BED_STAGES = new Set(['inbed', 'in bed', 'au lit', 'dans le lit', 'en la cama', 'en cama']);
 const SLEEP_GAP_MS = 2 * 3600_000;
 

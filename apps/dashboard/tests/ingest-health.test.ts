@@ -126,6 +126,18 @@ describe('puente con Salud: noche a partir de las fases', () => {
     }]);
   });
 
+  it('entiende exactamente las palabras que da Salud en francés en el iPhone de martagon', () => {
+    const { payload, rejected } = normalizePayload({ sleep_stages: [
+      stage('Au lit', '2027-01-05T20:30:00+01:00', '2027-01-06T05:10:00+01:00'),
+      stage('Réveillé', '2027-01-05T20:35:00+01:00', '2027-01-05T20:45:00+01:00'),
+      stage('Lent', '2027-01-05T20:45:00+01:00', '2027-01-05T22:45:00+01:00'),
+      stage('Profond', '2027-01-05T22:45:00+01:00', '2027-01-05T23:45:00+01:00'),
+      stage('Paradoxal', '2027-01-05T23:45:00+01:00', '2027-01-06T00:15:00+01:00'),
+    ] });
+    expect(rejected).toEqual([]);
+    expect(payload.sleep).toEqual([{ start: '2027-01-05T20:30:00+01:00', end: '2027-01-06T05:10:00+01:00', asleep_min: 210, awake_min: 10, in_bed_min: 520 }]);
+  });
+
   it('entiende los nombres en inglés y separa noches con un hueco de 2 h o más', () => {
     const { payload } = normalizePayload({ sleep_stages: [
       stage('Core', '2027-01-05T21:00:00+01:00', '2027-01-06T05:00:00+01:00'),
