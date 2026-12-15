@@ -24,7 +24,7 @@ export interface WorkoutItem {
 }
 export interface StageItem { stage: string; start: string; end: string }
 export interface HealthPayload { observations: Observation[]; sleep: SleepItem[]; workouts: WorkoutItem[] }
-export interface Rejected { kind: 'observations' | 'sleep' | 'sleep_stages' | 'workouts'; index: number; error: string }
+export interface Rejected { kind: 'observations' | 'sleep' | 'sleep_stages' | 'workouts' | 'session_hr'; index: number; error: string }
 
 export class IngestError extends Error {}
 
@@ -180,4 +180,80 @@ function groupNights(stages: Array<{ kind: 'asleep' | 'awake' | 'in_bed'; start:
     const total = (k: string) => Math.round(n.filter((x) => x.kind === k).reduce((acc, x) => acc + min(x.start, x.end), 0));
     return { start: first.start, end: last.end, asleep_min: total('asleep'), in_bed_min: Math.round(min(first.start, last.end)), awake_min: total('awake') };
   });
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Pulso por sesión: el Atajo manda las lecturas de Salud de la franja de una sesión de cardio. Salud da casi una
+// por segundo; aquí se reducen a un punto cada 5 s (media del tramo) + media, máximo y mínimo.
+//   { "session_hr": [{ "session_id": "uuid", "samples": [{ "at": ISO, "bpm": 137 }, ...] }] }
+// ---------------------------------------------------------------------------------------------------------
+
+export const MAX_HR_SAMPLES = 8000;
+export const HR_BUCKET_S = 5;
+export const HR_MIN = 25;
+export const HR_MAX = 250;
+
+export interface SessionHrItem {
+  session_id: string; n_raw: number; avg_hr: number; max_hr: number; min_hr: number; series: Array<[number, number]>;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Reduce lecturas a un punto cada 5 s. Devuelve null si ninguna es válida. Las que están fuera de 25-250 lpm se descartan. */
+export function reduceHr(samples: Array<{ t: number; bpm: number }>): Omit<SessionHrItem, 'session_id'> | null {
+  const ok = samples.filter((s) => Number.isFinite(s.t) && s.bpm >= HR_MIN && s.bpm <= HR_MAX);
+  if (ok.length === 0) return null;
+  const buckets = new Map<number, { sum: number; n: number }>();
+  for (const s of ok) {
+    const k = Math.floor(s.t / HR_BUCKET_S) * HR_BUCKET_S;
+    const b = buckets.get(k) ?? { sum: 0, n: 0 };
+    b.sum += s.bpm; b.n += 1;
+    buckets.set(k, b);
+  }
+  const series = [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([k, b]) => [k, Math.round((b.sum / b.n) * 10) / 10] as [number, number]);
+  const bpms = ok.map((s) => s.bpm);
+  const avg = Math.round((bpms.reduce((a, b) => a + b, 0) / bpms.length) * 10) / 10;
+  return { n_raw: ok.length, avg_hr: avg, max_hr: Math.max(...bpms), min_hr: Math.min(...bpms), series };
+}
+
+export function normalizeSessionHr(body: unknown, opts: { from?: string | null } = {}): { payload: { session_hr: SessionHrItem[] }; rejected: Rejected[] } {
+  const root = asObj(body);
+  if (!root) throw new IngestError('El cuerpo debe ser un objeto JSON');
+  const list = root.session_hr;
+  if (!Array.isArray(list) || list.length === 0) throw new IngestError('session_hr debe ser una lista con datos');
+  const from = opts.from === undefined ? INGEST_FROM : opts.from;
+  const out: SessionHrItem[] = [];
+  const rejected: Rejected[] = [];
+  let total = 0;
+  list.forEach((raw, index) => {
+    try {
+      const o = asObj(raw);
+      if (!o) throw new IngestError('no es un objeto');
+      const id = String(o.session_id ?? '').trim();
+      if (!UUID.test(id)) throw new IngestError('session_id no es un identificador válido');
+      if (!Array.isArray(o.samples) || o.samples.length === 0) throw new IngestError('samples debe ser una lista con lecturas');
+      total += o.samples.length;
+      if (total > MAX_HR_SAMPLES) throw new IngestError(`Demasiadas lecturas (máximo ${MAX_HR_SAMPLES} por envío)`);
+      let bad = 0;
+      let old = 0;
+      const samples: Array<{ t: number; bpm: number }> = [];
+      for (const r of o.samples) {
+        const s = asObj(r);
+        const at = s ? iso(s.at) : null;
+        const bpm = s ? num(s.bpm) : null;
+        if (!at || bpm === null) { bad++; continue; }
+        const t = Date.parse(at) / 1000;
+        if (from !== null && t * 1000 < Date.parse(from)) { old++; continue; }
+        samples.push({ t, bpm });
+      }
+      if (samples.length === 0 && old > 0) throw new IngestError('anterior al 4-ene-2027: el puente solo guarda desde esa fecha');
+      if (bad > samples.length) throw new IngestError(`demasiadas lecturas ilegibles (${bad} de ${bad + samples.length}): fecha ISO con zona y bpm numérico`);
+      const reduced = reduceHr(samples);
+      if (!reduced) throw new IngestError('ninguna lectura válida (25-250 lpm)');
+      out.push({ session_id: id.toLowerCase(), ...reduced });
+    } catch (e) {
+      rejected.push({ kind: 'session_hr', index, error: e instanceof Error ? e.message : String(e) });
+    }
+  });
+  return { payload: { session_hr: out }, rejected };
 }

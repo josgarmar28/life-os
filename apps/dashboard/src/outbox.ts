@@ -6,7 +6,7 @@ import { rpc } from './supabase';
 const KEY = 'lifeos.outbox';
 
 export interface Pending {
-  fn: 'add_entry' | 'void_entry';
+  fn: 'add_entry' | 'void_entry' | 'session_window_save';
   args: Record<string, unknown>;
   label: string;
   queuedAt: string;
