@@ -16,6 +16,7 @@ export const supabase = createClient(url ?? 'http://localhost', key ?? 'missing'
 export const api = () => supabase.schema('api');
 
 export const mcpUrl = url ? `${url}/functions/v1/mcp` : '';
+export const ingestUrl = url ? `${url}/functions/v1/ingest-health` : '';
 
 /** Lee todas las filas de una consulta paginando (PostgREST limita filas por respuesta). */
 export async function fetchAll<T>(

@@ -61,6 +61,7 @@ jobs:
           deno-version: v2.x
       - run: deno check --config supabase/functions/mcp/deno.json supabase/functions/mcp/index.ts
       - run: deno check --config supabase/functions/push/deno.json supabase/functions/push/index.ts
+      - run: deno check --config supabase/functions/ingest-health/deno.json supabase/functions/ingest-health/index.ts
 
   e2e:
     name: Recorrido completo (Supabase local, navegador y conector)

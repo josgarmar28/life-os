@@ -5,6 +5,7 @@ import { discard, flushOutbox, readOutbox, type Pending } from '../outbox';
 import { gymLabel, gymOf, HOME_GYM, PLAN_LABEL, parsePlanFile, planSummary, type PlanFileItem, type PlanKind, type PlanRow, type TrainingPlan } from '@shared/plans.ts';
 import { shortDate, usePlans } from '../plans';
 import { PushCard } from '../components/PushCard';
+import { BridgeCard } from '../components/BridgeCard';
 
 interface Activity { ts: string; actor: string; action: string; table_name: string; row_id: string | null }
 
@@ -16,6 +17,7 @@ const ACTION_LABEL: Record<string, string> = {
   'plan.save': 'Plan guardado', 'plan.archived': 'Plan archivado', 'plan.active': 'Plan recuperado', 'week.save': 'Semana ajustada',
   'stock.record': 'Despensa actualizada', 'order.create': 'Pedido hecho', 'order.received': 'Pedido recibido', 'order.cancelled': 'Pedido cancelado',
   'push.subscribe': 'Avisos activados', 'push.unsubscribe': 'Avisos desactivados', 'push.reminder': 'Hora de aviso cambiada',
+  'ingest.token_create': 'Token del puente con Salud creado', 'ingest.token_revoke': 'Token del puente con Salud revocado',
   'proposal.create': 'Propuesta nueva', 'proposal.applied': 'Propuesta aprobada', 'proposal.rejected': 'Propuesta rechazada', 'proposal.failed': 'Propuesta fallida', 'proposal.expired': 'Propuesta caducada',
 };
 
@@ -71,6 +73,8 @@ export function Settings() {
       ) : null}
 
       <PushCard />
+
+      <BridgeCard />
 
       <PlansCard />
 

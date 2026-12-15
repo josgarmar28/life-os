@@ -1,6 +1,6 @@
 # LIFE OS — Estado del proyecto
 
-Última actualización: 2026-11-22. Este archivo refleja el **estado real**; lo diseñado pero no construido consta como tal.
+Última actualización: 2026-12-15. Este archivo refleja el **estado real**; lo diseñado pero no construido consta como tal.
 
 ## Objetivos
 Sistema personal integrado de salud (entrenamiento, nutrición, sueño), trabajo, calendario y finanzas; máxima automatización compatible con seguridad, bajo coste y control del usuario. Detalle en `docs/spec/`.
@@ -39,7 +39,8 @@ Ver SPEC-002 §3. Resumen: app de Claude + conector MCP propio (interactivo) y r
 | Modo viaje, parte 2: maleta (migración 2026-11-29, `pages/TripPack.tsx`, `_shared/trip-pack.ts`) | **Escrito y probado** (prueba SQL 97, unitarias y de principio a fin). **No aplicado** (ADR-0004 D-43/D-44) |
 | Conector MCP (`supabase/functions/mcp`) | **Escrito y probado de principio a fin**: registro dinámico, OAuth con consentimiento, `client_id` en el token, lectura, registro, revisión semanal y propuesta aprobada. **No desplegado** |
 | Workflows `deploy`, `bootstrap`, `backup` | Escritos; manuales salvo la copia diaria. **Sin ejecutar** (faltan sus secretos) |
-| Integraciones (Zepp, Calendar) | **No existen** |
+| Puente con Apple Health, fase 1 (migración 2026-12-15, `functions/ingest-health`, `_shared/ingest-health.ts`, tarjeta en Ajustes; ADR-0005) | **Escrito y probado** (prueba SQL 98, unitarias, `deno check`). **No desplegado y sin probar con su iPhone** (guía: `docs/runbooks/puente-salud-atajo.md`) |
+| Integraciones (Calendar) | **No existen** |
 | Datos personales cargados | **Ninguno** |
 
 ## Tareas
@@ -57,7 +58,8 @@ Ver SPEC-002 §3. Resumen: app de Claude + conector MCP propio (interactivo) y r
 - [ ] Modo viaje parte 1 (PR del 28-nov): revisión y aprobación del usuario; partes 2 (maleta) y 3 (revisión semanal) fusionada la 2; la 3 en PR
 - [ ] Puesta en marcha por el usuario: `docs/runbooks/dashboard-puesta-en-marcha.md`
 - [ ] Arranque de uso en enero de 2027 (sistema vacío)
-- [ ] Más adelante: importación del CSV de Zepp a `health`
+- [ ] Puente con Apple Health, fase 1 (PR del 15-dic): revisión y aprobación del usuario; después modo cardio y carrera (fase 2) y unión con sesiones (fase 3)
+- [x] ~~Importación del CSV de Zepp a `health`~~: sustituida por el puente con Apple Health
 
 ## Riesgos y problemas conocidos
 Ver SPEC-001 §11 y SPEC-002 §10.1. Específicos de P0: conexión de roles en Supabase sin verificar; `service_role` ignora RLS; la versión de PostgreSQL de Supabase puede diferir de la 16 probada.

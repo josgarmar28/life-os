@@ -79,7 +79,7 @@ begin
   perform pg_temp.assert_eq('reader sees rows (via RLS policy)',
     (pg_temp.run_as('app_reader', 'select count(*) from health.observation'))::bigint > 0, true);
   perform pg_temp.assert_eq('agent reads via app_reader membership',
-    (pg_temp.run_as('agent_writer', 'select count(*) from health.metric_def'))::bigint, 5::bigint);
+    (pg_temp.run_as('agent_writer', 'select count(*) from health.metric_def'))::bigint, 6::bigint);
 
   -- Errores a dead letter.
   perform pg_temp.run_as('ingest_writer', $q$ops.log_dead_letter('zepp_csv', '{"row":7}'::jsonb, 'bad date', 1)$q$);
