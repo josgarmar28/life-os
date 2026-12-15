@@ -9,3 +9,7 @@ verify_jwt = false
 [functions.push]
 # La llama pg_cron (sin sesión) y el dashboard; la función comprueba el secreto o que sea el dueño.
 verify_jwt = false
+
+[functions.ingest-health]
+# La llama un Atajo del iPhone sin sesión: la función exige el token del puente (hash en core.ingest_config).
+verify_jwt = false

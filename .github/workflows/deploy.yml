@@ -67,6 +67,10 @@ jobs:
       - name: Desplegar la función de avisos
         run: supabase functions deploy push --no-verify-jwt --project-ref "$REF"
 
+      # Puente con Apple Health: la función exige el token que el dueño crea en Ajustes.
+      - name: Desplegar la función del puente con Salud
+        run: supabase functions deploy ingest-health --no-verify-jwt --project-ref "$REF"
+
       - name: Clave pública del proyecto
         id: key
         run: |
