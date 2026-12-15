@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { IngestError, MAX_ITEMS, normalizePayload, num } from '@shared/ingest-health.ts';
+import { INGEST_FROM, IngestError, MAX_ITEMS, normalizePayload, num } from '@shared/ingest-health.ts';
+
+// Las pruebas de formato usan fechas de diciembre: sin corte. El corte del 4-ene se prueba aparte.
+const norm = (b: unknown) => normalizePayload(b, { from: null });
 
 const at = '2026-12-08T06:00:00+01:00';
 
 describe('puente con Salud: normalización', () => {
   it('acepta nombres de Salud en español e inglés, y números como texto', () => {
-    const { payload, rejected } = normalizePayload({
+    const { payload, rejected } = norm({
       observations: [
         { metric: 'Resting Heart Rate', value: '52', at },
         { metric: 'Frecuencia cardíaca en reposo', value: '52,5 lpm', at: '2026-12-09 06:00:00 +01:00' },
@@ -20,7 +23,7 @@ describe('puente con Salud: normalización', () => {
   });
 
   it('rechaza un elemento malo sin tumbar el lote y dice por qué', () => {
-    const { payload, rejected } = normalizePayload({
+    const { payload, rejected } = norm({
       observations: [
         { metric: 'resting_hr', value: 52, at },
         { metric: 'pasos', value: 1000, at },
@@ -36,13 +39,13 @@ describe('puente con Salud: normalización', () => {
   });
 
   it('exige zona horaria: un instante sin zona movería el dato horas', () => {
-    const { payload, rejected } = normalizePayload({ sleep: [{ start: '2026-12-07T20:35:00', end: '2026-12-08T05:02:00' }] });
+    const { payload, rejected } = norm({ sleep: [{ start: '2026-12-07T20:35:00', end: '2026-12-08T05:02:00' }] });
     expect(payload.sleep).toEqual([]);
     expect(rejected).toHaveLength(1);
   });
 
   it('sueño y entrenos: campos opcionales numéricos', () => {
-    const { payload, rejected } = normalizePayload({
+    const { payload, rejected } = norm({
       sleep: [{ start: '2026-12-07T20:35:00+01:00', end: '2026-12-08T05:02:00+01:00', asleep_min: '452', awake_min: 31 }],
       workouts: [
         { start: at, end: '2026-12-08T06:40:00+01:00', sport: ' Running ', avg_hr: '128', max_hr: 151, distance_m: '4200', hr_recovery_1min: '' },
@@ -57,15 +60,48 @@ describe('puente con Salud: normalización', () => {
   });
 
   it('rechaza cuerpos que no son datos', () => {
-    expect(() => normalizePayload(null)).toThrow(IngestError);
-    expect(() => normalizePayload([])).toThrow(IngestError);
-    expect(() => normalizePayload({})).toThrow('No hay datos');
-    expect(() => normalizePayload({ observations: 'x' })).toThrow('debe ser una lista');
+    expect(() => norm(null)).toThrow(IngestError);
+    expect(() => norm([])).toThrow(IngestError);
+    expect(() => norm({})).toThrow('No hay datos');
+    expect(() => norm({ observations: 'x' })).toThrow('debe ser una lista');
     const many = Array.from({ length: MAX_ITEMS + 1 }, () => ({ metric: 'resting_hr', value: 50, at }));
-    expect(() => normalizePayload({ observations: many })).toThrow('Demasiados');
+    expect(() => norm({ observations: many })).toThrow('Demasiados');
   });
 
   it('num', () => {
     expect([num(3), num('3,5'), num(' 7 count/min'), num('x'), num(NaN), num(null)]).toEqual([3, 3.5, 7, null, null, null]);
+  });
+});
+
+describe('puente con Salud: solo desde el 4-ene-2027', () => {
+  it('rechaza lo anterior al corte y acepta desde la medianoche del 4-ene', () => {
+    expect(INGEST_FROM).toBe('2027-01-04T00:00:00+01:00');
+    const { payload, rejected } = normalizePayload({
+      observations: [
+        { metric: 'resting_hr', value: 52, at: '2026-12-08T06:00:00+01:00' },
+        { metric: 'resting_hr', value: 52, at: '2027-01-03T23:59:00+01:00' },
+        { metric: 'resting_hr', value: 52, at: '2027-01-04T00:00:00+01:00' },
+        { metric: 'resting_hr', value: 51, at: '2027-01-03T23:30:00Z' },
+      ],
+    });
+    expect(payload.observations.map((o) => o.at)).toEqual(['2027-01-04T00:00:00+01:00', '2027-01-03T23:30:00Z']);
+    expect(rejected.map((r) => [r.index, r.error.split(':')[0]])).toEqual([[0, 'anterior al 4-ene-2027'], [1, 'anterior al 4-ene-2027']]);
+  });
+
+  it('el sueño cuenta por el día en que termina; el entreno, por el día en que empieza', () => {
+    const { payload, rejected } = normalizePayload({
+      sleep: [
+        { start: '2027-01-02T20:30:00+01:00', end: '2027-01-03T05:00:00+01:00' },
+        { start: '2027-01-03T20:30:00+01:00', end: '2027-01-04T05:00:00+01:00' },
+      ],
+      workouts: [
+        { start: '2027-01-03T18:00:00+01:00', end: '2027-01-03T18:30:00+01:00' },
+        { start: '2027-01-04T07:00:00+01:00', end: '2027-01-04T07:30:00+01:00' },
+      ],
+    });
+    expect(payload.sleep).toHaveLength(1);
+    expect(payload.sleep[0].end).toBe('2027-01-04T05:00:00+01:00');
+    expect(payload.workouts).toHaveLength(1);
+    expect(rejected.map((r) => [r.kind, r.index])).toEqual([['sleep', 0], ['workouts', 0]]);
   });
 });
