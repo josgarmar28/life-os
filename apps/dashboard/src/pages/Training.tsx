@@ -13,6 +13,8 @@ import { explainError, rpc } from '../supabase';
 import { send } from '../outbox';
 import { shortDate, usePlans } from '../plans';
 import { sessionSummary, type SessionSummary } from '../summary';
+import { airbikeFor, RUN_START } from '@shared/cardio.ts';
+import { cardioSavedKey } from './Cardio';
 
 interface SetDraft { kg: string; reps: string; rir: string; molestia: string; zona: string; done: boolean }
 interface LineDraft { key: string; name: string; machine: string; sets: SetDraft[] }
@@ -180,7 +182,9 @@ export function Training({ date: initial }: { date?: string }) {
         rows.push(Object.fromEntries(Object.entries(row).filter(([k, v]) => v !== undefined && cols.has(k))));
       });
     }
-    const cardioItems = day.exercises.filter((x) => x.type === 'cardio' && num(draft.cardio[x.key]?.minutes ?? '') !== null);
+    // Si el airbike ya se registró con el temporizador, aquí no se repite.
+    const timerSaved = (() => { try { return localStorage.getItem(cardioSavedKey(date)) === '1'; } catch { return false; } })();
+    const cardioItems = day.exercises.filter((x) => x.type === 'cardio' && !(timerSaved && x.key === 'airbike') && num(draft.cardio[x.key]?.minutes ?? '') !== null);
     if (!rows.length && !cardioItems.length) errs.push('No hay nada que guardar: marca al menos una serie o el cardio.');
     setErrors(errs);
     if (errs.length) return;
@@ -321,6 +325,7 @@ export function Training({ date: initial }: { date?: string }) {
               : <button className="btn primary wide" onClick={() => start(day)}>Empezar</button>}
           </section>
         ) : <p>Hoy no toca sesión{day ? ` (${day.name})` : ''}.</p>}
+        {date <= today ? <CardioLinks date={date} hasAirbike={Boolean(day?.exercises.some((x) => x.key === 'airbike'))} /> : null}
         {others.length && date <= today ? (
           <details className="card">
             <summary>Hacer otra sesión (cambio de día)</summary>
@@ -669,4 +674,21 @@ function useRest() {
     add: (seconds: number) => setEnd((e) => (e === null ? e : e + seconds * 1000)),
     stop: () => setEnd(null),
   };
+}
+
+/** Accesos al temporizador de airbike (días con airbike) y de carrera (domingos desde el 24-ene). */
+function CardioLinks({ date, hasAirbike }: { date: string; hasAirbike: boolean }) {
+  const weekday = isoWeekday(date);
+  const run = weekday === 7 && date >= RUN_START;
+  if (!hasAirbike && !run) return null;
+  return (
+    <section className="card">
+      <h2>Cardio y carrera</h2>
+      {hasAirbike ? (
+        <Link to={`/cardio/${date}/airbike`} className="btn wide">Airbike con temporizador (protocolo {airbikeFor(weekday) === 'airbike-a' ? 'A' : 'B'})</Link>
+      ) : null}
+      {run ? <Link to={`/cardio/${date}/carrera`} className="btn wide">Salida de carrera con temporizador</Link> : null}
+      <p className="muted small">El temporizador avisa en cada cambio de fase y registra la sesión al terminar.</p>
+    </section>
+  );
 }

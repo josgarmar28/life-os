@@ -40,6 +40,7 @@ Ver SPEC-002 §3. Resumen: app de Claude + conector MCP propio (interactivo) y r
 | Conector MCP (`supabase/functions/mcp`) | **Escrito y probado de principio a fin**: registro dinámico, OAuth con consentimiento, `client_id` en el token, lectura, registro, revisión semanal y propuesta aprobada. **No desplegado** |
 | Workflows `deploy`, `bootstrap`, `backup` | Escritos; manuales salvo la copia diaria. **Sin ejecutar** (faltan sus secretos) |
 | Puente con Apple Health, fase 1 (migración 2026-12-15, `functions/ingest-health`, `_shared/ingest-health.ts`, tarjeta en Ajustes; ADR-0005) | **Escrito y probado** (prueba SQL 98, unitarias, `deno check`). **No desplegado y sin probar con su iPhone** (guía: `docs/runbooks/puente-salud-atajo.md`) |
+| Modo cardio y carrera, fase 2 (`pages/Cardio.tsx`, `_shared/cardio.ts`; sin migración; ADR-0005 D-51 a D-55) | **Escrito y probado** (unitarias y e2e 09). **No desplegado y sin probar en la calle con el iPhone** (avisos sonoros) |
 | Integraciones (Calendar) | **No existen** |
 | Datos personales cargados | **Ninguno** |
 
