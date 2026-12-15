@@ -9,6 +9,8 @@
 // Un elemento inválido se rechaza con su motivo; el resto se acepta (el Atajo puede mandar lotes grandes).
 
 export const MAX_BODY_CHARS = 1_000_000;
+/** Todo LIFE OS empieza el 4-ene-2027 (decisión de martagon, 15-dic): lo anterior no se guarda. Enero en Suiza y España es +01:00. */
+export const INGEST_FROM = '2027-01-04T00:00:00+01:00';
 export const MAX_ITEMS = 2000;
 
 export interface Observation { metric: string; value: number; at: string }
@@ -61,7 +63,11 @@ function optional(o: Record<string, unknown>, key: string, out: Record<string, u
   out[key] = n;
 }
 
-export function normalizePayload(body: unknown): { payload: HealthPayload; rejected: Rejected[] } {
+/** `opts.from`: instante mínimo admitido (por defecto INGEST_FROM; null = sin corte, solo para pruebas). */
+export function normalizePayload(body: unknown, opts: { from?: string | null } = {}): { payload: HealthPayload; rejected: Rejected[] } {
+  const from = opts.from === undefined ? INGEST_FROM : opts.from;
+  const tooOld = (instant: string) => from !== null && Date.parse(instant) < Date.parse(from);
+  const TOO_OLD = 'anterior al 4-ene-2027: el puente solo guarda desde esa fecha';
   const root = asObj(body);
   if (!root) throw new IngestError('El cuerpo debe ser un objeto JSON');
   const list = (k: 'observations' | 'sleep' | 'workouts'): unknown[] => {
@@ -95,6 +101,7 @@ export function normalizePayload(body: unknown): { payload: HealthPayload; rejec
     const at = iso(o.at);
     if (value === null) throw new IngestError('value no es un número');
     if (!at) throw new IngestError('at necesita fecha ISO con zona horaria');
+    if (tooOld(at)) throw new IngestError(TOO_OLD);
     payload.observations.push({ metric, value, at });
   });
 
@@ -102,6 +109,8 @@ export function normalizePayload(body: unknown): { payload: HealthPayload; rejec
     const start = iso(o.start);
     const end = iso(o.end);
     if (!start || !end) throw new IngestError('start y end necesitan fecha ISO con zona horaria');
+    // La noche pertenece al día en que termina (acaba el 4-ene por la mañana = primera noche válida).
+    if (tooOld(end)) throw new IngestError(TOO_OLD);
     const item: Record<string, unknown> = { start, end };
     for (const k of ['asleep_min', 'in_bed_min', 'awake_min']) optional(o, k, item);
     payload.sleep.push(item as unknown as SleepItem);
@@ -111,6 +120,7 @@ export function normalizePayload(body: unknown): { payload: HealthPayload; rejec
     const start = iso(o.start);
     const end = iso(o.end);
     if (!start || !end) throw new IngestError('start y end necesitan fecha ISO con zona horaria');
+    if (tooOld(start)) throw new IngestError(TOO_OLD);
     const item: Record<string, unknown> = { start, end, sport: String(o.sport ?? 'unknown').trim().slice(0, 40) || 'unknown' };
     for (const k of ['avg_hr', 'max_hr', 'distance_m', 'active_kcal', 'hr_recovery_1min']) optional(o, k, item);
     payload.workouts.push(item as unknown as WorkoutItem);
