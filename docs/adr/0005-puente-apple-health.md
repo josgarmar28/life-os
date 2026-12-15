@@ -14,3 +14,10 @@ La API oficial de Zepp es solo para empresas y los intermediarios (Terra y simil
 
 ## Consecuencias y riesgos
 Sin verificar con el iPhone real: formato ISO con zona del Atajo, sueño por fases, entrenos con pulso y distancia, y Salud protegida con el móvil bloqueado. El pulso cada 2 min no sirve para analizar intervalos de 1 minuto. Reenviar un lote antiguo tras una corrección puede volver a una versión previa (queda en el historial).
+
+## Fase 2 (15-dic): modo cardio y carrera
+- **D-51** Temporizador guiado (`/cardio/:fecha/airbike` y `/cardio/:fecha/carrera`) con los protocolos aprobados en `entrenamiento/10` §18: airbike A (miércoles, 28 min) y B (sábado, 30 min) y carrera niveles 1-9 más alternativas A y B (5 min andar, bloque, 5 min andar). Datos en `_shared/cardio.ts`, no en el plan de la base de datos: cambiarlos exige un PR, como el resto de reglas.
+- **D-52** El reloj cuenta contra la hora de inicio (sobrevive a bloquear el móvil); pantalla encendida y aviso sonoro en cada fase. En iOS no hay vibración desde una PWA.
+- **D-53** El registro va a los formularios que ya existen (`cardio` y `carrera`), calidad `manual`, con cola sin conexión. Sin zonas de pulso por fórmula: criterio RPE y conversación.
+- **D-54** La sugerencia de nivel (`suggestLevel`) aplica las reglas de `10` §5 y §6, pero **no puede comprobar** dos días sin molestia nueva ni pierna A igual o mejor: lo dice en pantalla y el nivel lo elige él.
+- **D-55** El modo entreno no repite los minutos del airbike si ya se registró con el temporizador (marca en el teléfono).

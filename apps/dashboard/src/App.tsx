@@ -17,6 +17,7 @@ import { Week } from './pages/Week';
 import { Review } from './pages/Review';
 import { Schedule } from './pages/Schedule';
 import { Training } from './pages/Training';
+import { Cardio } from './pages/Cardio';
 import { Shopping } from './pages/Shopping';
 import { More } from './pages/More';
 import { TripDetail, TripForm, TripList } from './pages/Trip';
@@ -134,6 +135,8 @@ function Shell({ path, loc }: { path: string; loc: { search: string } }) {
   else if ((m = match('/horario/:date', path)) && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) page = <Schedule key={path} date={m.date} />;
   else if (path === '/entreno') page = <Training />;
   else if ((m = match('/entreno/:date', path)) && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) page = <Training key={path} date={m.date} />;
+  else if ((m = match('/cardio/:date/airbike', path)) && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) page = <Cardio key={path} date={m.date} mode="airbike" />;
+  else if ((m = match('/cardio/:date/carrera', path)) && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) page = <Cardio key={path} date={m.date} mode="carrera" />;
   else if (path === '/compra') page = <Shopping tab="lista" />;
   else if (path === '/compra/despensa') page = <Shopping tab="despensa" />;
   else if (path === '/compra/pedidos') page = <Shopping tab="pedidos" />;
