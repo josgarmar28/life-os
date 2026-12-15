@@ -4,8 +4,11 @@
 // Formato canónico (todas las claves son opcionales):
 //   { "observations": [{ "metric": "resting_hr" | "hrv_sdnn", "value": 52, "at": "2026-12-08T06:00:00+01:00" }],
 //     "sleep":        [{ "start": ISO, "end": ISO, "asleep_min": 430, "in_bed_min": 470, "awake_min": 25 }],
+//     "sleep_stages": [{ "stage": "Profond", "start": ISO, "end": ISO }]   // un tramo por fase, tal como lo da Salud
 //     "workouts":     [{ "start": ISO, "end": ISO, "sport": "Running", "avg_hr": 128, "max_hr": 151,
 //                        "distance_m": 4200, "active_kcal": 310, "hr_recovery_1min": 24 }] }
+// `sleep_stages` se agrupa aquí en noches (hueco ≥ 2 h = otra noche) y se convierte en `sleep`: minutos dormido =
+// fases de sueño, despierto = fases «despierto», en cama = de la primera a la última muestra.
 // Un elemento inválido se rechaza con su motivo; el resto se acepta (el Atajo puede mandar lotes grandes).
 
 export const MAX_BODY_CHARS = 1_000_000;
@@ -19,8 +22,9 @@ export interface WorkoutItem {
   start: string; end: string; sport: string;
   avg_hr?: number; max_hr?: number; distance_m?: number; active_kcal?: number; hr_recovery_1min?: number;
 }
+export interface StageItem { stage: string; start: string; end: string }
 export interface HealthPayload { observations: Observation[]; sleep: SleepItem[]; workouts: WorkoutItem[] }
-export interface Rejected { kind: 'observations' | 'sleep' | 'workouts'; index: number; error: string }
+export interface Rejected { kind: 'observations' | 'sleep' | 'sleep_stages' | 'workouts'; index: number; error: string }
 
 export class IngestError extends Error {}
 
@@ -31,6 +35,16 @@ const METRICS: Record<string, string> = {
   hrv_sdnn: 'hrv_sdnn', hrv: 'hrv_sdnn', 'heart rate variability': 'hrv_sdnn',
   'variabilidad de la frecuencia cardiaca': 'hrv_sdnn', 'variabilidad de la frecuencia cardíaca': 'hrv_sdnn',
 };
+
+/** Fases de sueño de Salud (inglés, francés, español). Lo no reconocido se rechaza diciendo el texto recibido. */
+const ASLEEP_STAGES = new Set([
+  'core', 'deep', 'rem', 'asleep', 'asleepcore', 'asleepdeep', 'asleeprem', 'asleepunspecified', 'unspecified',
+  'lent', 'profond', 'sommeil paradoxal', 'paradoxal', 'sommeil', 'sommeil léger', 'léger', 'leger', 'sommeil profond', 'sommeil lent',
+  'ligero', 'profundo', 'sueño', 'sueño ligero', 'sueño profundo', 'sueño rem', 'dormido',
+]);
+const AWAKE_STAGES = new Set(['awake', 'réveillé', 'reveille', 'éveil', 'eveil', 'réveil', 'reveil', 'despierto', 'despertar', 'en vigilia']);
+const IN_BED_STAGES = new Set(['inbed', 'in bed', 'au lit', 'dans le lit', 'en la cama', 'en cama']);
+const SLEEP_GAP_MS = 2 * 3600_000;
 
 // La zona horaria es obligatoria: un instante sin zona se leería como UTC y movería el dato horas.
 
@@ -70,18 +84,19 @@ export function normalizePayload(body: unknown, opts: { from?: string | null } =
   const TOO_OLD = 'anterior al 4-ene-2027: el puente solo guarda desde esa fecha';
   const root = asObj(body);
   if (!root) throw new IngestError('El cuerpo debe ser un objeto JSON');
-  const list = (k: 'observations' | 'sleep' | 'workouts'): unknown[] => {
+  const list = (k: 'observations' | 'sleep' | 'sleep_stages' | 'workouts'): unknown[] => {
     const v = root[k] ?? [];
     if (!Array.isArray(v)) throw new IngestError(`${k} debe ser una lista`);
     return v;
   };
-  const lists = { observations: list('observations'), sleep: list('sleep'), workouts: list('workouts') };
-  const total = lists.observations.length + lists.sleep.length + lists.workouts.length;
+  const lists = { observations: list('observations'), sleep: list('sleep'), sleep_stages: list('sleep_stages'), workouts: list('workouts') };
+  const total = lists.observations.length + lists.sleep.length + lists.sleep_stages.length + lists.workouts.length;
   if (total === 0) throw new IngestError('No hay datos que registrar');
   if (total > MAX_ITEMS) throw new IngestError(`Demasiados elementos (${total}); el máximo por envío es ${MAX_ITEMS}`);
 
   const payload: HealthPayload = { observations: [], sleep: [], workouts: [] };
   const rejected: Rejected[] = [];
+  const stages: Array<{ kind: 'asleep' | 'awake' | 'in_bed'; start: string; end: string }> = [];
   const run = (kind: Rejected['kind'], list: unknown[], one: (o: Record<string, unknown>) => void) => {
     list.forEach((raw, index) => {
       try {
@@ -116,6 +131,25 @@ export function normalizePayload(body: unknown, opts: { from?: string | null } =
     payload.sleep.push(item as unknown as SleepItem);
   });
 
+  run('sleep_stages', lists.sleep_stages, (o) => {
+    const stage = String(o.stage ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const start = iso(o.start);
+    const end = iso(o.end);
+    if (!start || !end) throw new IngestError('start y end necesitan fecha ISO con zona horaria');
+    if (Date.parse(end) <= Date.parse(start)) throw new IngestError('end debe ser posterior a start');
+    const kind = ASLEEP_STAGES.has(stage) ? 'asleep' : AWAKE_STAGES.has(stage) ? 'awake' : IN_BED_STAGES.has(stage) ? 'in_bed' : null;
+    if (!kind) throw new IngestError(`fase no admitida: ${String(o.stage ?? '').slice(0, 40)}`);
+    stages.push({ kind, start, end });
+  });
+  // Una noche con algún tramo ilegible daría minutos falsos: no se guarda ninguna hasta que se arregle.
+  const badStages = rejected.some((r) => r.kind === 'sleep_stages');
+  if (badStages && stages.length > 0) rejected.push({ kind: 'sleep_stages', index: -1, error: 'noches no guardadas: hay tramos no válidos; corrígelos y reenvía' });
+  (badStages ? [] : groupNights(stages)).forEach((night, i) => {
+    // Igual que en `sleep`: la noche cuenta por el día en que termina.
+    if (tooOld(night.end)) { rejected.push({ kind: 'sleep_stages', index: i, error: `noche ${TOO_OLD}` }); return; }
+    payload.sleep.push(night);
+  });
+
   run('workouts', lists.workouts, (o) => {
     const start = iso(o.start);
     const end = iso(o.end);
@@ -127,4 +161,23 @@ export function normalizePayload(body: unknown, opts: { from?: string | null } =
   });
 
   return { payload, rejected };
+}
+
+/** Agrupa tramos de fase en noches y calcula los minutos. Los tramos «en cama» solo amplían el inicio y el fin. */
+function groupNights(stages: Array<{ kind: 'asleep' | 'awake' | 'in_bed'; start: string; end: string }>): SleepItem[] {
+  const sorted = [...stages].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const nights: Array<typeof sorted> = [];
+  let maxEnd = -Infinity;
+  for (const st of sorted) {
+    if (nights.length === 0 || Date.parse(st.start) - maxEnd >= SLEEP_GAP_MS) nights.push([]);
+    nights[nights.length - 1].push(st);
+    maxEnd = Math.max(maxEnd, Date.parse(st.end));
+  }
+  const min = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 60000;
+  return nights.map((n) => {
+    const first = n.reduce((a, b) => (Date.parse(b.start) < Date.parse(a.start) ? b : a));
+    const last = n.reduce((a, b) => (Date.parse(b.end) > Date.parse(a.end) ? b : a));
+    const total = (k: string) => Math.round(n.filter((x) => x.kind === k).reduce((acc, x) => acc + min(x.start, x.end), 0));
+    return { start: first.start, end: last.end, asleep_min: total('asleep'), in_bed_min: Math.round(min(first.start, last.end)), awake_min: total('awake') };
+  });
 }

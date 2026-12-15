@@ -105,3 +105,61 @@ describe('puente con Salud: solo desde el 4-ene-2027', () => {
     expect(rejected.map((r) => [r.kind, r.index])).toEqual([['sleep', 0], ['workouts', 0]]);
   });
 });
+
+describe('puente con Salud: noche a partir de las fases', () => {
+  const stage = (stage: string, start: string, end: string) => ({ stage, start, end });
+  const night = [
+    stage('Éveil', '2027-01-05T20:30:00+01:00', '2027-01-05T20:40:00+01:00'),
+    stage('Lent', '2027-01-05T20:40:00+01:00', '2027-01-05T21:40:00+01:00'),
+    stage('Profond', '2027-01-05T21:40:00+01:00', '2027-01-05T22:40:00+01:00'),
+    stage('Sommeil paradoxal', '2027-01-05T22:40:00+01:00', '2027-01-05T23:10:00+01:00'),
+    stage('Éveil', '2027-01-05T23:10:00+01:00', '2027-01-05T23:13:00+01:00'),
+    stage('Lent', '2027-01-05T23:13:00+01:00', '2027-01-06T05:00:00+01:00'),
+  ];
+
+  it('agrupa los tramos en una noche y suma los minutos por tipo de fase', () => {
+    const { payload, rejected } = normalizePayload({ sleep_stages: night });
+    expect(rejected).toEqual([]);
+    expect(payload.sleep).toEqual([{
+      start: '2027-01-05T20:30:00+01:00', end: '2027-01-06T05:00:00+01:00',
+      asleep_min: 60 + 60 + 30 + 347, awake_min: 13, in_bed_min: 510,
+    }]);
+  });
+
+  it('entiende exactamente las palabras que da Salud en francés en el iPhone de martagon', () => {
+    const { payload, rejected } = normalizePayload({ sleep_stages: [
+      stage('Au lit', '2027-01-05T20:30:00+01:00', '2027-01-06T05:10:00+01:00'),
+      stage('Réveillé', '2027-01-05T20:35:00+01:00', '2027-01-05T20:45:00+01:00'),
+      stage('Lent', '2027-01-05T20:45:00+01:00', '2027-01-05T22:45:00+01:00'),
+      stage('Profond', '2027-01-05T22:45:00+01:00', '2027-01-05T23:45:00+01:00'),
+      stage('Paradoxal', '2027-01-05T23:45:00+01:00', '2027-01-06T00:15:00+01:00'),
+    ] });
+    expect(rejected).toEqual([]);
+    expect(payload.sleep).toEqual([{ start: '2027-01-05T20:30:00+01:00', end: '2027-01-06T05:10:00+01:00', asleep_min: 210, awake_min: 10, in_bed_min: 520 }]);
+  });
+
+  it('entiende los nombres en inglés y separa noches con un hueco de 2 h o más', () => {
+    const { payload } = normalizePayload({ sleep_stages: [
+      stage('Core', '2027-01-05T21:00:00+01:00', '2027-01-06T05:00:00+01:00'),
+      stage('REM', '2027-01-06T14:00:00+01:00', '2027-01-06T14:30:00+01:00'),
+    ] });
+    expect(payload.sleep.map((n) => n.asleep_min)).toEqual([480, 30]);
+  });
+
+  it('un tramo ilegible impide guardar la noche (saldrían minutos falsos)', () => {
+    const { payload, rejected } = normalizePayload({ sleep_stages: [...night, stage('Siesta rara', '2027-01-06T05:00:00+01:00', '2027-01-06T05:10:00+01:00')] });
+    expect(payload.sleep).toEqual([]);
+    expect(rejected.map((r) => r.error.split(':')[0])).toEqual(['fase no admitida', 'noches no guardadas']);
+  });
+
+  it('aplica el corte del 4-ene por el día en que termina la noche', () => {
+    const { payload, rejected } = normalizePayload({ sleep_stages: [
+      stage('Lent', '2027-01-02T21:00:00+01:00', '2027-01-03T05:00:00+01:00'),
+      stage('Lent', '2027-01-03T21:00:00+01:00', '2027-01-04T05:00:00+01:00'),
+    ] });
+    expect(payload.sleep).toHaveLength(1);
+    expect(payload.sleep[0].end).toBe('2027-01-04T05:00:00+01:00');
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].error).toContain('anterior al 4-ene-2027');
+  });
+});
