@@ -258,6 +258,7 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
           {mode === 'carrera' ? <button className="btn ghost wide" onClick={() => begin(true)}>Hoy no la hago</button> : null}
           <p className="muted small">Los avisos suenan como una pista de audio, pensada para seguir con el móvil bloqueado y en el bolsillo (con auriculares se oyen mejor). Cuenta atrás de 3 pitidos cortos antes de cada cambio; luego 3 agudos si toca un tramo duro o trote, 2 graves si toca suave o andar, y 4 graves al terminar. En el iPhone no puede vibrar. Si no suenan, la pantalla se queda encendida y muestra la fase.</p>
         </section>
+        <AudioTest />
       </main>
     );
   }
@@ -291,6 +292,82 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
       today={today}
       onDone={(r) => { setSaved(null); if (mode === 'airbike' && !r.skipped) { try { localStorage.setItem(cardioSavedKey(date), '1'); } catch { /* nada */ } } setResult(r); }}
       onDiscard={discard} />
+  );
+}
+
+/** Prueba de 1 minuto de los avisos de audio: no guarda nada. Sirve para ver qué hace el iPhone al bloquear la pantalla. */
+const TEST_PROTOCOL: Protocol = {
+  id: 'prueba', name: 'Prueba de avisos', modality: 'airbike', level: null,
+  phases: [
+    { kind: 'trotar', label: 'Duro', seconds: 20 },
+    { kind: 'andar', label: 'Suave', seconds: 20 },
+    { kind: 'trotar', label: 'Duro', seconds: 20 },
+  ],
+};
+
+function AudioTest() {
+  const run = useRef<{ audio: HTMLAudioElement; url: string; t0: number; off: () => void } | null>(null);
+  const [log, setLog] = useState<string[]>([]);
+  const [, setTick] = useState(0);
+  const [started, setStarted] = useState(false);
+  const wall = () => (run.current ? (Date.now() - run.current.t0) / 1000 : 0);
+  const add = (m: string) => setLog((l) => [...l.slice(-29), `${wall().toFixed(1)} s · ${m}`]);
+
+  const stop = () => {
+    const r = run.current;
+    if (!r) return;
+    run.current = null;
+    r.off();
+    try { r.audio.pause(); r.audio.removeAttribute('src'); r.audio.load(); } catch { /* ya parado */ }
+    URL.revokeObjectURL(r.url);
+  };
+  useEffect(() => () => stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function start() {
+    stop();
+    unlockAudio();
+    const url = URL.createObjectURL(new Blob([buildCueWav(TEST_PROTOCOL) as BlobPart], { type: 'audio/wav' }));
+    const audio = new Audio(url);
+    audio.preload = 'auto';
+    const timer = setInterval(() => setTick((n) => n + 1), 1000);
+    const onVis = () => { add(document.visibilityState === 'hidden' ? 'pantalla oculta o bloqueada' : 'pantalla visible otra vez'); setTick((n) => n + 1); };
+    const evs = ['play', 'pause', 'ended', 'error', 'stalled', 'waiting'] as const;
+    const handlers = evs.map((e) => [e, () => add(`audio: ${e}`)] as const);
+    handlers.forEach(([e, h]) => audio.addEventListener(e, h));
+    document.addEventListener('visibilitychange', onVis);
+    run.current = {
+      audio, url, t0: Date.now(),
+      off: () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVis); handlers.forEach(([e, h]) => audio.removeEventListener(e, h)); },
+    };
+    setLog([]);
+    setStarted(true);
+    audio.play().then(() => add('el navegador aceptó reproducir'), (e) => add(`el navegador RECHAZÓ reproducir: ${String(e).slice(0, 60)}`));
+  }
+
+  const r = run.current;
+  const w = wall();
+  const a = r?.audio.currentTime ?? 0;
+  let verdict = '';
+  if (r && w > 12) {
+    if (r.audio.ended) verdict = Math.abs(w - a) < 3 || a > 60 ? 'La pista terminó: el audio siguió corriendo todo el minuto.' : 'La pista terminó antes de tiempo.';
+    else if (r.audio.paused) verdict = `El audio está en pausa en el segundo ${a.toFixed(0)} de ${w.toFixed(0)}: iOS lo pausó (probablemente al bloquear).`;
+    else if (Math.abs(w - a) < 3) verdict = 'El audio sigue corriendo al ritmo del reloj: si no lo oíste con el móvil bloqueado, mira el volumen y el interruptor de silencio.';
+    else verdict = `El audio va atrasado: ${a.toFixed(0)} s de ${w.toFixed(0)} s reales (se detuvo un rato).`;
+  }
+  return (
+    <section className="card">
+      <h2>Prueba de avisos (1 min)</h2>
+      <p className="muted small">No guarda nada. Pulsa, bloquea el móvil y espera un minuto. Al desbloquear verás aquí qué ha pasado. Suenan 2 pitidos al empezar, cuenta atrás y cambios cada 20 s.</p>
+      <button className="btn wide" onClick={start}>{started ? 'Repetir la prueba' : 'Empezar la prueba'}</button>
+      {started ? (
+        <>
+          <p className="small" role="status">Pista: {a.toFixed(1)} s · reloj real: {w.toFixed(1)} s · {r?.audio.paused ? 'en pausa' : 'sonando'}</p>
+          {verdict ? <p className="banner">{verdict}</p> : null}
+          <ul className="muted small">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
+          <button className="link" onClick={() => { stop(); setStarted(false); }}>Parar la prueba</button>
+        </>
+      ) : null}
+    </section>
   );
 }
 
