@@ -16,7 +16,7 @@ interface SyncStatus {
 }
 
 const NAMES_KEY = 'lifeos.sync.names';
-const DEFAULT_NAMES = { sueno: 'Sueño', reposo: 'Pulso en reposo', sesiones: 'Pulso sesiones' };
+const DEFAULT_NAMES = { sueno: 'Life OS - Sueño', reposo: 'Life OS - Pulso', sesiones: 'Life OS - Pulso Sesiones' };
 type Names = typeof DEFAULT_NAMES;
 
 function readNames(): Names {
