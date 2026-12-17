@@ -3,14 +3,14 @@
 // Funciona sin cobertura: el estado se guarda en el teléfono y el registro va a la cola si no hay red.
 // Los protocolos y la regla de nivel son los aprobados en entrenamiento/10 §5, §6 y §18.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { beep, unlockAudio, useFocusMode, useTick, useWakeLock } from '../workout';
+import { beep, scheduleCues, unlockAudio, useFocusMode, useTick, useWakeLock } from '../workout';
 import { addDays, localDate } from '@shared/stats.ts';
 import { isoWeekday } from '@shared/plans.ts';
 import {
   airbikeFor, elapsedMs, pauseClock, positionAt, PROTOCOLS, resumeClock, RUN_LEVELS, RUN_START, startClock, suggestLevel,
   totalSeconds, trotMinutes, type Clock, type Phase, type Protocol, type RunEntry,
 } from '@shared/cardio.ts';
-import { buildCueWav, changeCue, END_CUE } from '@shared/cues.ts';
+import { buildCueWav, changeCue, cuesFor, END_CUE } from '@shared/cues.ts';
 import { loadEntries, useStructure } from '../data';
 import { Link } from '../router';
 import { explainError } from '../supabase';
@@ -54,14 +54,31 @@ function writeSaved(k: string, v: Saved | null) {
  * deja sonar los pitidos por encima de la música (la baja un momento) sin pararla. No todos los iOS lo admiten:
  * si no existe `navigator.audioSession`, no se hace nada. Devuelve el tipo que quedó (para la prueba de avisos).
  */
-function mixWithMusic(): string {
+function mixWithMusic(type: 'transient' | 'ambient' | 'auto'): string {
   try {
     const as = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
     if (!as) return 'no disponible';
-    as.type = 'transient';
+    as.type = type;
     return as.type;
   } catch { return 'error'; }
 }
+
+/**
+ * Cómo suenan los avisos. «mezcla» = pitidos de Web Audio programados con el reloj de audio: se mezclan con la música sin
+ * cortarla, pero solo suenan con la pantalla encendida y el iPhone sin silenciar. «transient» y «ambient» = pista de audio
+ * con ese tipo de sesión (se prueban en la prueba de avisos; la pista corta la música si el sistema no la mezcla).
+ */
+type CueMode = 'mezcla' | 'transient' | 'ambient';
+const CUE_MODE_KEY = 'lifeos.cardio.cuemode';
+const CUE_MODES: { id: CueMode; label: string }[] = [
+  { id: 'mezcla', label: 'Pitidos mezclados con la música' },
+  { id: 'transient', label: 'Pista «transient»' },
+  { id: 'ambient', label: 'Pista «ambient»' },
+];
+function readCueMode(): CueMode {
+  try { const v = localStorage.getItem(CUE_MODE_KEY); return v === 'transient' || v === 'ambient' ? v : 'mezcla'; } catch { return 'mezcla'; }
+}
+function writeCueMode(m: CueMode) { try { localStorage.setItem(CUE_MODE_KEY, m); } catch { /* sin almacenamiento */ } }
 
 /** Controles de la pantalla de bloqueo (pausa/seguir): son órdenes del usuario, a diferencia de una pausa del sistema. */
 function setMediaHandlers(h: { pause: () => void; play: () => void } | null) {
@@ -83,8 +100,13 @@ function useCueTrack(onUserPause: () => void, onUserPlay: () => void, onSystemPa
   const handlers = useRef({ onUserPause, onUserPlay, onSystemPause });
   handlers.current = { onUserPause, onUserPlay, onSystemPause };
   const lastResume = useRef(0);
+  /** Cancelador de los pitidos programados (modo «mezcla»). */
+  const web = useRef<(() => void) | null>(null);
 
   const stop = (delayMs = 0) => {
+    const w = web.current;
+    web.current = null;
+    if (w) { if (delayMs > 0) setTimeout(w, delayMs); else w(); }
     const t = track.current;
     if (!t) return;
     track.current = null;
@@ -97,10 +119,16 @@ function useCueTrack(onUserPause: () => void, onUserPlay: () => void, onSystemPa
   /** Empieza (o retoma) en el segundo `atSec`. Devuelve true si el navegador acepta reproducir. */
   const play = (protocol: Protocol, atSec: number): Promise<boolean> => {
     try {
+      if (readCueMode() === 'mezcla') {
+        web.current?.();
+        mixWithMusic('auto');
+        web.current = scheduleCues(cuesFor(protocol), atSec);
+        return Promise.resolve(web.current !== null);
+      }
       let t = track.current;
       if (!t) {
         const url = URL.createObjectURL(new Blob([buildCueWav(protocol) as BlobPart], { type: 'audio/wav' }));
-        mixWithMusic();
+        mixWithMusic(readCueMode() === 'ambient' ? 'ambient' : 'transient');
         const audio = new Audio(url);
         audio.preload = 'auto';
         const mine = { audio, url, ok: false, own: 0 };
@@ -132,6 +160,7 @@ function useCueTrack(onUserPause: () => void, onUserPlay: () => void, onSystemPa
     }
   };
   const pause = () => {
+    if (web.current) { web.current(); web.current = null; }
     const t = track.current;
     if (!t) return;
     t.own++;
@@ -144,7 +173,7 @@ function useCueTrack(onUserPause: () => void, onUserPlay: () => void, onSystemPa
     const t = track.current;
     if (t?.ok && !t.audio.paused && Math.abs(t.audio.currentTime - atSec) > 2) { try { t.audio.currentTime = atSec; } catch { /* nada */ } }
   };
-  return { play, pause, stop, sync, isOk: () => Boolean(track.current?.ok) };
+  return { play, pause, stop, sync, isOk: () => web.current !== null || Boolean(track.current?.ok) };
 }
 
 export function Cardio({ date, mode }: { date: string; mode: Mode }) {
@@ -316,7 +345,7 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
           </ol>
           <button className="btn primary wide" onClick={() => begin()}>Empezar</button>
           {mode === 'carrera' ? <button className="btn ghost wide" onClick={() => begin(true)}>Hoy no la hago</button> : null}
-          <p className="muted small">Durante la sesión la pantalla se queda encendida y cambia de color según la fase (rojo esfuerzo, verde suave, azul calentar o enfriar). Los avisos suenan por encima de tu música: cuenta atrás de 3 pitidos cortos antes de cada cambio; luego 3 agudos si toca un tramo duro o trote, 2 graves si toca suave o andar, y 4 graves al terminar. En el iPhone no puede vibrar. Si bloqueas el móvil, el reloj sigue pero el sonido puede parar.</p>
+          <p className="muted small">Durante la sesión la pantalla se queda encendida y cambia de color según la fase (rojo esfuerzo, verde suave, azul calentar o enfriar). Los avisos son pitidos mezclados con tu música: cuenta atrás de 3 pitidos cortos antes de cada cambio; luego 3 agudos si toca un tramo duro o trote, 2 graves si toca suave o andar, y 4 graves al terminar. Con el iPhone en silencio no suenan (sube el interruptor lateral) y con el móvil bloqueado tampoco; el reloj sigue. Abajo puedes probar otros modos de sonido.</p>
         </section>
         <AudioTest />
       </main>
@@ -354,7 +383,7 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
             <button className="btn ghost" onClick={stopEarly}>Terminar ya</button>
             <button className="link danger" onClick={discard}>Descartar</button>
           </div>
-          <p className="cardio-sound">{cue.isOk() ? 'Avisos: pista de audio activa' : 'Avisos: pitidos de la página (deja la pantalla encendida)'}</p>
+          <p className="cardio-sound">{cue.isOk() ? 'Avisos activos (deja la pantalla encendida)' : 'Sin sonido: avisos solo en pantalla'}</p>
         </div>
       </main>
     );
@@ -381,10 +410,11 @@ const TEST_PROTOCOL: Protocol = {
 };
 
 function AudioTest() {
-  const run = useRef<{ audio: HTMLAudioElement; url: string; t0: number; off: () => void } | null>(null);
+  const run = useRef<{ audio: HTMLAudioElement | null; cancel: (() => void) | null; url: string; t0: number; off: () => void } | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const [, setTick] = useState(0);
   const [started, setStarted] = useState(false);
+  const [mode, setMode] = useState<CueMode>(readCueMode);
   const wall = () => (run.current ? (Date.now() - run.current.t0) / 1000 : 0);
   const add = (m: string) => setLog((l) => [...l.slice(-29), `${wall().toFixed(1)} s · ${m}`]);
 
@@ -393,26 +423,37 @@ function AudioTest() {
     if (!r) return;
     run.current = null;
     r.off();
-    try { r.audio.pause(); r.audio.removeAttribute('src'); r.audio.load(); } catch { /* ya parado */ }
-    URL.revokeObjectURL(r.url);
+    r.cancel?.();
+    if (r.audio) { try { r.audio.pause(); r.audio.removeAttribute('src'); r.audio.load(); } catch { /* ya parado */ } }
+    if (r.url) URL.revokeObjectURL(r.url);
   };
   useEffect(() => () => stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function choose(m: CueMode) { setMode(m); writeCueMode(m); if (run.current) { stop(); setStarted(false); } }
 
   function start() {
     stop();
     unlockAudio();
-    const url = URL.createObjectURL(new Blob([buildCueWav(TEST_PROTOCOL) as BlobPart], { type: 'audio/wav' }));
-    const session = mixWithMusic();
-    const audio = new Audio(url);
-    audio.preload = 'auto';
     const timer = setInterval(() => setTick((n) => n + 1), 1000);
     const onVis = () => { add(document.visibilityState === 'hidden' ? 'pantalla oculta o bloqueada' : 'pantalla visible otra vez'); setTick((n) => n + 1); };
+    document.addEventListener('visibilitychange', onVis);
+    if (mode === 'mezcla') {
+      const session = mixWithMusic('auto');
+      const cancel = scheduleCues(cuesFor(TEST_PROTOCOL), 0);
+      run.current = { audio: null, cancel, url: '', t0: Date.now(), off: () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVis); } };
+      setLog([`sesión de audio: ${session} · pitidos de Web Audio ${cancel ? 'programados' : 'NO disponibles'}`]);
+      setStarted(true);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([buildCueWav(TEST_PROTOCOL) as BlobPart], { type: 'audio/wav' }));
+    const session = mixWithMusic(mode);
+    const audio = new Audio(url);
+    audio.preload = 'auto';
     const evs = ['play', 'pause', 'ended', 'error', 'stalled', 'waiting'] as const;
     const handlers = evs.map((e) => [e, () => add(`audio: ${e}`)] as const);
     handlers.forEach(([e, h]) => audio.addEventListener(e, h));
-    document.addEventListener('visibilitychange', onVis);
     run.current = {
-      audio, url, t0: Date.now(),
+      audio, cancel: null, url, t0: Date.now(),
       off: () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVis); handlers.forEach(([e, h]) => audio.removeEventListener(e, h)); },
     };
     setLog([`sesión de audio: ${session}`]);
@@ -422,22 +463,29 @@ function AudioTest() {
 
   const r = run.current;
   const w = wall();
-  const a = r?.audio.currentTime ?? 0;
+  const a = r?.audio?.currentTime ?? 0;
   let verdict = '';
-  if (r && w > 12) {
+  if (r?.audio && w > 12) {
     if (r.audio.ended) verdict = Math.abs(w - a) < 3 || a > 60 ? 'La pista terminó: el audio siguió corriendo todo el minuto.' : 'La pista terminó antes de tiempo.';
     else if (r.audio.paused) verdict = `El audio está en pausa en el segundo ${a.toFixed(0)} de ${w.toFixed(0)}: iOS lo pausó (probablemente al bloquear).`;
-    else if (Math.abs(w - a) < 3) verdict = 'El audio sigue corriendo al ritmo del reloj: si no lo oíste con el móvil bloqueado, mira el volumen y el interruptor de silencio.';
+    else if (Math.abs(w - a) < 3) verdict = 'El audio sigue corriendo al ritmo del reloj: si no lo oíste, mira el volumen y el interruptor de silencio.';
     else verdict = `El audio va atrasado: ${a.toFixed(0)} s de ${w.toFixed(0)} s reales (se detuvo un rato).`;
+  } else if (r && !r.audio && w > 12) {
+    verdict = 'Pitidos programados con el reloj de audio. Si no los oíste: sube el volumen y el interruptor lateral de silencio (con el iPhone en silencio, Web Audio no suena).';
   }
   return (
     <section className="card">
       <h2>Prueba de avisos (1 min)</h2>
-      <p className="muted small">No guarda nada. Pulsa, bloquea el móvil y espera un minuto. Al desbloquear verás aquí qué ha pasado. Suenan 2 pitidos al empezar, cuenta atrás y cambios cada 20 s.</p>
+      <p className="muted small">No guarda nada. Pon tu música, elige el modo y pulsa; la pantalla debe quedarse encendida. Suenan 2 pitidos al empezar, cuenta atrás y cambios cada 20 s. El modo elegido es el que usará el temporizador.</p>
+      <div className="chips" role="radiogroup" aria-label="Modo de avisos">
+        {CUE_MODES.map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={m.id === mode} className={m.id === mode ? 'chip on' : 'chip'} onClick={() => choose(m.id)}>{m.label}</button>
+        ))}
+      </div>
       <button className="btn wide" onClick={start}>{started ? 'Repetir la prueba' : 'Probar los avisos'}</button>
       {started ? (
         <>
-          <p className="small" role="status">Pista: {a.toFixed(1)} s · reloj real: {w.toFixed(1)} s · {r?.audio.paused ? 'en pausa' : 'sonando'}</p>
+          {r?.audio ? <p className="small" role="status">Pista: {a.toFixed(1)} s · reloj real: {w.toFixed(1)} s · {r.audio.paused ? 'en pausa' : 'sonando'}</p> : <p className="small" role="status">Reloj real: {w.toFixed(1)} s</p>}
           {verdict ? <p className="banner">{verdict}</p> : null}
           <ul className="muted small">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
           <button className="link" onClick={() => { stop(); setStarted(false); }}>Parar la prueba</button>
