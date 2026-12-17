@@ -358,7 +358,7 @@ function AudioTest() {
     <section className="card">
       <h2>Prueba de avisos (1 min)</h2>
       <p className="muted small">No guarda nada. Pulsa, bloquea el móvil y espera un minuto. Al desbloquear verás aquí qué ha pasado. Suenan 2 pitidos al empezar, cuenta atrás y cambios cada 20 s.</p>
-      <button className="btn wide" onClick={start}>{started ? 'Repetir la prueba' : 'Empezar la prueba'}</button>
+      <button className="btn wide" onClick={start}>{started ? 'Repetir la prueba' : 'Probar los avisos'}</button>
       {started ? (
         <>
           <p className="small" role="status">Pista: {a.toFixed(1)} s · reloj real: {w.toFixed(1)} s · {r?.audio.paused ? 'en pausa' : 'sonando'}</p>
