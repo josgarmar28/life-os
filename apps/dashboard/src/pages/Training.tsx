@@ -13,7 +13,7 @@ import { explainError, rpc } from '../supabase';
 import { send } from '../outbox';
 import { shortDate, usePlans } from '../plans';
 import { sessionSummary, type SessionSummary } from '../summary';
-import { airbikeFor, RUN_START } from '@shared/cardio.ts';
+import { airbikeFor, PROTOCOLS, RUN_LEVELS, RUN_START, totalSeconds, trotMinutes } from '@shared/cardio.ts';
 import { cardioSavedKey } from './Cardio';
 
 interface SetDraft { kg: string; reps: string; rir: string; molestia: string; zona: string; done: boolean }
@@ -325,7 +325,7 @@ export function Training({ date: initial }: { date?: string }) {
               : <button className="btn primary wide" onClick={() => start(day)}>Empezar</button>}
           </section>
         ) : <p>Hoy no toca sesión{day ? ` (${day.name})` : ''}.</p>}
-        {date <= today ? <CardioLinks date={date} hasAirbike={Boolean(day?.exercises.some((x) => x.key === 'airbike'))} /> : null}
+        <CardioLinks date={date <= today ? date : today} />
         {others.length && date <= today ? (
           <details className="card">
             <summary>Hacer otra sesión (cambio de día)</summary>
@@ -676,19 +676,36 @@ function useRest() {
   };
 }
 
-/** Accesos al temporizador de airbike (días con airbike) y de carrera (domingos desde el 24-ene). */
-function CardioLinks({ date, hasAirbike }: { date: string; hasAirbike: boolean }) {
+/** Accesos al temporizador de airbike y de carrera: siempre visibles en Entreno, también los días sin cardio, para poder
+ *  empezar una sesión o probarla cuando quieras. Incluye el plan de ambos (protocolos y niveles). */
+function CardioLinks({ date }: { date: string }) {
   const weekday = isoWeekday(date);
-  const run = weekday === 7 && date >= RUN_START;
-  if (!hasAirbike && !run) return null;
+  const before = date < RUN_START;
+  const mins = (id: string) => Math.round(totalSeconds(PROTOCOLS[id]!) / 60);
   return (
     <section className="card">
       <h2>Cardio y carrera</h2>
-      {hasAirbike ? (
-        <Link to={`/cardio/${date}/airbike`} className="btn wide">Airbike con temporizador (protocolo {airbikeFor(weekday) === 'airbike-a' ? 'A' : 'B'})</Link>
-      ) : null}
-      {run ? <Link to={`/cardio/${date}/carrera`} className="btn wide">Salida de carrera con temporizador</Link> : null}
+      <Link to={`/cardio/${date}/airbike`} className="btn wide">Airbike con temporizador (hoy: protocolo {airbikeFor(weekday) === 'airbike-a' ? 'A' : 'B'})</Link>
+      <Link to={`/cardio/${date}/carrera`} className="btn wide">Carrera con temporizador</Link>
+      {before ? <p className="muted small">La primera salida de carrera es el domingo {shortDate(RUN_START, { day: 'numeric', month: 'long' })}. Antes puedes abrirla para ver el nivel 1 o probar los avisos.</p> : null}
       <p className="muted small">El temporizador avisa en cada cambio de fase y registra la sesión al terminar.</p>
+      <details>
+        <summary>Ver el plan de airbike y de carrera</summary>
+        <h3>Airbike</h3>
+        <ul className="list">
+          <li><span className="grow">A · intervalos (miércoles)</span><span className="muted small">{mins('airbike-a')} min</span></li>
+          <li><span className="grow">B · continuo suave (sábado)</span><span className="muted small">{mins('airbike-b')} min</span></li>
+        </ul>
+        <h3>Carrera (domingo, desde el {shortDate(RUN_START, { day: 'numeric', month: 'long' })})</h3>
+        <p className="muted small">Siempre 5 min andando, el bloque y 5 min andando. Ritmo conversacional, esfuerzo ≤4. El nivel lo decides tú; el temporizador sugiere uno según tus salidas.</p>
+        <ul className="list">
+          {RUN_LEVELS.map((l) => {
+            const p = PROTOCOLS[`carrera-${l}`]!;
+            return <li key={l}><span className="grow">{p.name}</span><span className="muted small">{mins(p.id)} min · {trotMinutes(p)} de trote</span></li>;
+          })}
+          {(['carrera-alt-a', 'carrera-alt-b'] as const).map((id) => <li key={id}><span className="grow">{PROTOCOLS[id]!.name}</span><span className="muted small">{mins(id)} min</span></li>)}
+        </ul>
+      </details>
     </section>
   );
 }
