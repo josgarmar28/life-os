@@ -442,9 +442,34 @@ a.block-link { display: block; color: inherit; text-decoration: none; }
 .pack-table th[scope='col'] { font-weight: 600; font-size: 0.8rem; }
 .pack-table td { text-align: center; width: 3.5rem; }
 
-/* Modo cardio y carrera: reloj grande y fase bien visible desde la bici o andando. */
-.cardio-phase { text-align: center; padding: 28px 14px; }
-.cardio-phase.hard { border-color: var(--accent); }
-.cardio-kind { font-size: 1.6rem; font-weight: 700; margin: 0 0 4px; }
-.cardio-clock { font-size: 5.5rem; line-height: 1.05; font-weight: 700; font-variant-numeric: tabular-nums; margin: 0 0 8px; }
+/* Modo cardio y carrera: pantalla de sesión legible de un vistazo (corriendo o en la bici). El color indica la fase;
+   todos los textos son blancos sobre fondos oscuros (contraste ≥ 6:1). */
+.cardio-run { --tone: #1e40af; background: var(--tone); color: #fff; position: fixed; inset: 0; z-index: 20; max-width: none; margin: 0; overflow-y: auto;
+  padding: calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; transition: background-color 0.25s; }
+.cardio-run.tone-hard { --tone: #b91c1c; }
+.cardio-run.tone-easy { --tone: #166534; }
+.cardio-run.tone-calm { --tone: #1e40af; }
+.cardio-run.tone-paused { --tone: #374151; }
+.cardio-run p { margin: 0; color: #fff; }
+.cardio-name { font-size: 0.9rem; text-align: center; }
+.cardio-stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6px; }
+.cardio-kind { font-size: clamp(2rem, 9vw, 3rem); font-weight: 800; line-height: 1.1; text-transform: uppercase; letter-spacing: 0.02em; }
+.cardio-rep { font-size: 1.3rem; font-weight: 600; }
+.cardio-clock { font-size: clamp(6rem, 34vw, 12rem); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cardio-clock.soon { animation: cardio-pulse 1s ease-in-out infinite; }
+@keyframes cardio-pulse { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .cardio-clock.soon { animation: none; } .cardio-run { transition: none; } }
+.cardio-rpe { font-size: 1.3rem; font-weight: 600; }
+.cardio-bar { width: 100%; max-width: 420px; height: 12px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); overflow: hidden; margin-top: 8px; }
+.cardio-bar.thin { height: 6px; max-width: none; margin: 8px 0; }
+.cardio-bar > span { display: block; height: 100%; background: #fff; transition: width 0.9s linear; }
+.cardio-next { background: rgba(0, 0, 0, 0.28); border-radius: 14px; padding: 12px 14px; }
+.cardio-next p { font-size: 1.15rem; }
+.cardio-total { font-size: 0.95rem !important; }
+.cardio-actions { display: flex; flex-direction: column; gap: 12px; }
+.cardio-run .btn.big { min-height: 64px; font-size: 1.3rem; font-weight: 700; background: #fff; color: #0f172a; border-color: #fff; }
+.cardio-minor { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; }
+.cardio-run .btn.ghost { color: #fff; border-color: #fff; background: transparent; }
+.cardio-run .link.danger { color: #fff; text-decoration: underline; }
+.cardio-sound { font-size: 0.8rem; text-align: center; }
 .center { text-align: center; }

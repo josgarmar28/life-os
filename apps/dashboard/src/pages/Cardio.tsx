@@ -32,6 +32,12 @@ const key = (date: string, mode: Mode) => `lifeos.cardio.${mode}.${date}`;
 /** Marca que el airbike del día ya está registrado: el modo entreno no vuelve a pedir los minutos. */
 export const cardioSavedKey = (date: string) => `lifeos.cardio.saved.${date}`;
 const ZONES: [string, string][] = [['espinilla', 'Espinilla'], ['aquiles', 'Aquiles'], ['rodilla', 'Rodilla'], ['pie', 'Pie'], ['cadera', 'Cadera'], ['otra', 'Otra']];
+/** Color de la pantalla según la fase: rojo = esfuerzo, verde = suave o andar, azul = calentar, enfriar o pausa. */
+function phaseTone(kind: Protocol['phases'][number]['kind']): 'hard' | 'easy' | 'calm' {
+  if (kind === 'fuerte' || kind === 'maximo' || kind === 'trotar') return 'hard';
+  if (kind === 'suave' || kind === 'andar') return 'easy';
+  return 'calm';
+}
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s % 60)).padStart(2, '0')}`;
 const num = (s: string) => { const t = s.trim().replace(',', '.'); if (!t) return null; const n = Number(t); return Number.isFinite(n) ? n : NaN; };
 
@@ -310,7 +316,7 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
           </ol>
           <button className="btn primary wide" onClick={() => begin()}>Empezar</button>
           {mode === 'carrera' ? <button className="btn ghost wide" onClick={() => begin(true)}>Hoy no la hago</button> : null}
-          <p className="muted small">Los avisos suenan como una pista de audio, pensada para seguir con el móvil bloqueado y en el bolsillo (con auriculares se oyen mejor). Cuenta atrás de 3 pitidos cortos antes de cada cambio; luego 3 agudos si toca un tramo duro o trote, 2 graves si toca suave o andar, y 4 graves al terminar. En el iPhone no puede vibrar. Si no suenan, la pantalla se queda encendida y muestra la fase.</p>
+          <p className="muted small">Durante la sesión la pantalla se queda encendida y cambia de color según la fase (rojo esfuerzo, verde suave, azul calentar o enfriar). Los avisos suenan por encima de tu música: cuenta atrás de 3 pitidos cortos antes de cada cambio; luego 3 agudos si toca un tramo duro o trote, 2 graves si toca suave o andar, y 4 graves al terminar. En el iPhone no puede vibrar. Si bloqueas el móvil, el reloj sigue pero el sonido puede parar.</p>
         </section>
         <AudioTest />
       </main>
@@ -320,20 +326,35 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
   // ---------------------------------------------------------------- En marcha
   if (running && pos) {
     const paused = saved.clock.pausedAt !== null;
-    const hard = pos.phase.kind === 'fuerte' || pos.phase.kind === 'maximo' || pos.phase.kind === 'trotar';
+    const tone = paused ? 'paused' : phaseTone(pos.phase.kind);
+    const total = totalSeconds(protocol);
+    const phasePct = Math.min(100, Math.max(0, (1 - pos.left / pos.phase.seconds) * 100));
+    const totalPct = Math.min(100, Math.max(0, (1 - pos.totalLeft / total) * 100));
+    const soon = !paused && pos.left <= 3 && pos.phase.seconds >= 8;
     return (
-      <main className="cardio-run" aria-live="off">
-        <header className="page-head"><p className="muted">{protocol.name}</p></header>
-        <section className={`card cardio-phase${hard ? ' hard' : ''}`}>
-          <p className="cardio-kind">{paused ? 'En pausa' : pos.phase.label}{pos.repeat ? ` ${pos.repeat.n}/${pos.repeat.of}` : ''}</p>
-          <p className="cardio-clock" role="timer">{mmss(pos.left)}</p>
-          <p className="muted">{pos.phase.rpe ? `Esfuerzo ${pos.phase.rpe}` : ' '}{pos.next ? ` · Siguiente: ${pos.next.label}${pos.next.rpe ? ` (${pos.next.rpe})` : ''} ${mmss(pos.next.seconds)}` : ' · Última fase'}</p>
+      <main className={`cardio-run tone-${tone}`} aria-live="off">
+        <p className="cardio-name">{protocol.name}</p>
+        <section className="cardio-stage" aria-label="Fase actual">
+          <p className="cardio-kind">{paused ? 'En pausa' : pos.phase.label}</p>
+          {pos.repeat && !paused ? <p className="cardio-rep">{pos.repeat.n} de {pos.repeat.of}</p> : null}
+          <p className={`cardio-clock${soon ? ' soon' : ''}`} role="timer" aria-label={`Quedan ${mmss(pos.left)} de esta fase`}>{mmss(pos.left)}</p>
+          <div className="cardio-bar" aria-hidden="true"><span style={{ width: `${phasePct}%` }} /></div>
+          {pos.phase.rpe && !paused ? <p className="cardio-rpe">Esfuerzo {pos.phase.rpe}</p> : null}
         </section>
-        <p className="muted small center">Quedan {mmss(pos.totalLeft)} de {mmss(totalSeconds(protocol))}</p>
-        <div className="stack">
-          {paused ? <button className="btn primary wide" onClick={resume}>Seguir</button> : <button className="btn wide" onClick={pause}>Pausa</button>}
-          <button className="btn ghost wide" onClick={stopEarly}>Terminar ya</button>
-          <button className="link danger" onClick={discard}>Descartar sin guardar</button>
+        <section className="cardio-next" aria-label="Siguiente fase">
+          {pos.next
+            ? <p>Siguiente: <strong>{pos.next.label}</strong> {mmss(pos.next.seconds)}{pos.next.rpe ? ` · esfuerzo ${pos.next.rpe}` : ''}</p>
+            : <p><strong>Última fase</strong></p>}
+          <div className="cardio-bar thin" aria-hidden="true"><span style={{ width: `${totalPct}%` }} /></div>
+          <p className="cardio-total">Quedan {mmss(pos.totalLeft)} de {mmss(total)}</p>
+        </section>
+        <div className="cardio-actions">
+          {paused ? <button className="btn primary wide big" onClick={resume}>Seguir</button> : <button className="btn wide big" onClick={pause}>Pausa</button>}
+          <div className="cardio-minor">
+            <button className="btn ghost" onClick={stopEarly}>Terminar ya</button>
+            <button className="link danger" onClick={discard}>Descartar</button>
+          </div>
+          <p className="cardio-sound">{cue.isOk() ? 'Avisos: pista de audio activa' : 'Avisos: pitidos de la página (deja la pantalla encendida)'}</p>
         </div>
       </main>
     );
