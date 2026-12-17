@@ -291,6 +291,12 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
           <div className="tiles summary-tiles"><div className="tile"><span className="muted small">Duración</span><span className="tile-value">{result.minutes} min</span></div></div>
         ) : null}
         {mode === 'airbike' ? <p className="muted small">Registrado. En el modo entreno ya no hace falta repetir los minutos del airbike.</p> : null}
+        {!result.skipped ? (
+          <section className="card">
+            <h2>Pulso de la sesión</h2>
+            <p className="small">1. Para la actividad en Zepp. 2. Abre Zepp un momento para que sincronice la pulsera con Salud. 3. En Hoy, pulsa «Enviar» en «Pulso de las sesiones» (tarjeta «Sincronizar con Salud»).</p>
+          </section>
+        ) : null}
         <div className="stack">
           <Link to="/" className="btn primary wide">Volver a Hoy</Link>
           <Link to="/a/entreno" className="btn ghost wide">Ver el historial</Link>
@@ -343,6 +349,7 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
           <ol className="plan-list">
             {summarize(protocol.phases).map((x, i) => <li key={i}><span className="grow">{x.text}</span><span className="muted small">{x.rpe ? `RPE ${x.rpe}` : ''}</span></li>)}
           </ol>
+          <p className="banner small"><strong>Antes de empezar, inicia la actividad en Zepp</strong> ({mode === 'airbike' ? 'ciclismo en sala' : 'carrera'}) y luego pulsa Empezar. Sin la actividad, la pulsera mide el pulso 1 vez por minuto; con ella, casi 1 por segundo. La hora de la sesión la toma esta app.</p>
           <button className="btn primary wide" onClick={() => begin()}>Empezar</button>
           {mode === 'carrera' ? <button className="btn ghost wide" onClick={() => begin(true)}>Hoy no la hago</button> : null}
           <p className="muted small">Durante la sesión la pantalla se queda encendida y cambia de color según la fase (rojo esfuerzo, verde suave, azul calentar o enfriar). Los avisos son pitidos mezclados con tu música: cuenta atrás de 3 pitidos cortos antes de cada cambio; luego 3 agudos si toca un tramo duro o trote, 2 graves si toca suave o andar, y 4 graves al terminar. Con el iPhone en silencio no suenan (sube el interruptor lateral) y con el móvil bloqueado tampoco; el reloj sigue. Abajo puedes probar otros modos de sonido.</p>
