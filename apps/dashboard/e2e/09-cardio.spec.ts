@@ -57,7 +57,7 @@ test('carrera: temporizador por fases, pausa que no cuenta y registro', async ({
   await expect(page.getByRole('timer')).toHaveText('0:59');
   await page.getByRole('button', { name: 'Seguir' }).click();
   await page.clock.runFor('01:00');
-    await expect(page.getByText('Siguiente:')).toBeVisible();
+  await expect(page.getByText('Siguiente:')).toBeVisible();
 
   // Terminar antes: se guarda lo hecho como «hecha», sin inventar los minutos de trote.
   page.once('dialog', (d) => void d.accept());
