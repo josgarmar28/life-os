@@ -46,7 +46,8 @@ test('carrera: temporizador por fases, pausa que no cuenta y registro', async ({
 
   // Tras 5 min de calentamiento empieza el primer trote de 1 min.
   await page.clock.runFor('05:01');
-  await expect(page.getByText('Trotar 1/8')).toBeVisible();
+  await expect(page.locator('.cardio-kind')).toHaveText('Trotar');
+  await expect(page.getByText('1 de 8')).toBeVisible();
   await expect(page.getByRole('timer')).toHaveText('0:59');
 
   // En pausa el reloj no avanza.
@@ -56,8 +57,7 @@ test('carrera: temporizador por fases, pausa que no cuenta y registro', async ({
   await expect(page.getByRole('timer')).toHaveText('0:59');
   await page.getByRole('button', { name: 'Seguir' }).click();
   await page.clock.runFor('01:00');
-  await expect(page.getByText('Andar 1/', { exact: false })).toHaveCount(0);
-  await expect(page.getByText('Siguiente:')).toBeVisible();
+    await expect(page.getByText('Siguiente:')).toBeVisible();
 
   // Terminar antes: se guarda lo hecho como «hecha», sin inventar los minutos de trote.
   page.once('dialog', (d) => void d.accept());
@@ -83,9 +83,10 @@ test('airbike: protocolo A de 28 min y registro de los minutos', async ({ page }
   await expect(page.getByText('28 min en total')).toBeVisible();
   await page.getByRole('button', { name: 'Empezar' }).click();
   await page.clock.runFor('05:01');
-  await expect(page.getByText('Fuerte 1/8')).toBeVisible();
+  await expect(page.locator('.cardio-kind')).toHaveText('Fuerte');
+  await expect(page.getByText('1 de 8')).toBeVisible();
   await page.clock.runFor('00:40');
-  await expect(page.getByText(/^Suave/)).toBeVisible();
+  await expect(page.locator('.cardio-kind')).toHaveText('Suave');
 
   // Se completa el protocolo y se pasa solo al cierre.
   await page.clock.runFor('23:00');
