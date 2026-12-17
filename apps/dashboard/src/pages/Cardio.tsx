@@ -8,8 +8,9 @@ import { addDays, localDate } from '@shared/stats.ts';
 import { isoWeekday } from '@shared/plans.ts';
 import {
   airbikeFor, elapsedMs, pauseClock, positionAt, PROTOCOLS, resumeClock, RUN_LEVELS, RUN_START, startClock, suggestLevel,
-  totalSeconds, trotMinutes, type Clock, type Phase, type RunEntry,
+  totalSeconds, trotMinutes, type Clock, type Phase, type Protocol, type RunEntry,
 } from '@shared/cardio.ts';
+import { buildCueWav } from '@shared/cues.ts';
 import { loadEntries, useStructure } from '../data';
 import { Link } from '../router';
 import { explainError } from '../supabase';
@@ -39,6 +40,67 @@ function readSaved(k: string): Saved | null {
 }
 function writeSaved(k: string, v: Saved | null) {
   try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch { /* sin almacenamiento */ }
+}
+
+
+/**
+ * Avisos como pista de audio (un <audio> sigue sonando con el iPhone bloqueado; los pitidos de Web Audio no).
+ * `ok` pasa a true cuando el navegador acepta reproducir; mientras no, se usan los pitidos de la página.
+ * Hay que empezar dentro de un toque del usuario (Empezar / Seguir).
+ */
+function useCueTrack(onExternalPause: () => void, onExternalPlay: () => void) {
+  const track = useRef<{ audio: HTMLAudioElement; url: string; ok: boolean; own: number } | null>(null);
+  const handlers = useRef({ onExternalPause, onExternalPlay });
+  handlers.current = { onExternalPause, onExternalPlay };
+
+  const stop = (delayMs = 0) => {
+    const t = track.current;
+    if (!t) return;
+    track.current = null;
+    const end = () => { try { t.audio.pause(); t.audio.removeAttribute('src'); t.audio.load(); } catch { /* ya parado */ } URL.revokeObjectURL(t.url); };
+    if (delayMs > 0) setTimeout(end, delayMs); else end();
+  };
+  useEffect(() => () => stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Empieza (o retoma) en el segundo `atSec`. Devuelve true si el navegador acepta reproducir. */
+  const play = (protocol: Protocol, atSec: number): Promise<boolean> => {
+    try {
+      let t = track.current;
+      if (!t) {
+        const url = URL.createObjectURL(new Blob([buildCueWav(protocol) as BlobPart], { type: 'audio/wav' }));
+        const audio = new Audio(url);
+        audio.preload = 'auto';
+        const mine = { audio, url, ok: false, own: 0 };
+        audio.addEventListener('pause', () => { if (track.current === mine && mine.own === 0 && !audio.ended) handlers.current.onExternalPause(); });
+        audio.addEventListener('play', () => { if (track.current === mine && mine.own === 0) handlers.current.onExternalPlay(); });
+        try {
+          const ms = (navigator as Navigator & { mediaSession?: MediaSession }).mediaSession;
+          if (ms) ms.metadata = new MediaMetadata({ title: protocol.name, artist: 'LIFE OS' });
+        } catch { /* sin pantalla de bloqueo */ }
+        track.current = t = mine;
+      }
+      const cur = t;
+      cur.own++;
+      if (atSec > 0) { try { cur.audio.currentTime = atSec; } catch { /* aún sin cargar */ } }
+      return cur.audio.play().then(() => { cur.ok = true; cur.own--; return true; }, () => { cur.own--; return false; });
+    } catch {
+      return Promise.resolve(false);
+    }
+  };
+  const pause = () => {
+    const t = track.current;
+    if (!t) return;
+    t.own++;
+    t.audio.pause();
+    // El evento «pause» llega de forma asíncrona: se baja la marca después.
+    setTimeout(() => { t.own = Math.max(0, t.own - 1); }, 50);
+  };
+  /** Corrige la deriva entre la pista y el reloj (al volver de segundo plano, por ejemplo). */
+  const sync = (atSec: number) => {
+    const t = track.current;
+    if (t?.ok && !t.audio.paused && Math.abs(t.audio.currentTime - atSec) > 2) { try { t.audio.currentTime = atSec; } catch { /* nada */ } }
+  };
+  return { play, pause, stop, sync, isOk: () => Boolean(track.current?.ok) };
 }
 
 export function Cardio({ date, mode }: { date: string; mode: Mode }) {
@@ -71,7 +133,13 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
   const now = useTick(running);
   const [result, setResult] = useState<{ queued: boolean; minutes: number | null; skipped: boolean } | null>(null);
 
-  // Aviso en cada cambio de fase y al terminar. Con la pantalla bloqueada no suena: por eso se mantiene encendida.
+  // Avisos: una pista de audio hecha a medida del protocolo (suena con el móvil bloqueado). Si el navegador no la
+  // acepta, quedan los pitidos de la página, que solo suenan con la pantalla encendida (por eso se mantiene encendida).
+  // Pausar o seguir desde la pantalla de bloqueo del iPhone también pausa o sigue el reloj.
+  const cue = useCueTrack(
+    () => { if (saved?.stage === 'running' && saved.clock.pausedAt === null) setSaved({ ...saved, clock: pauseClock(saved.clock, Date.now()) }); },
+    () => { if (saved?.stage === 'running' && saved.clock.pausedAt !== null) setSaved({ ...saved, clock: resumeClock(saved.clock, Date.now()) }); },
+  );
   const lastIndex = useRef<number>(-1);
   const clock = saved?.clock;
   const ms = clock ? elapsedMs(clock, now) : 0;
@@ -79,12 +147,14 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
   useEffect(() => {
     if (!running || !pos) { lastIndex.current = -1; return; }
     if (pos.done) {
-      beep(3, 660);
+      if (!cue.isOk()) beep(3, 660);
+      cue.stop(4500); // deja sonar los tres pitidos finales de la pista
       setSaved({ ...saved!, stage: 'closing', endedMs: totalSeconds(protocol) * 1000 });
       return;
     }
+    if (saved!.clock.pausedAt === null) cue.sync(ms / 1000);
     if (lastIndex.current !== pos.index) {
-      if (lastIndex.current !== -1) beep(pos.phase.kind === 'fuerte' || pos.phase.kind === 'maximo' || pos.phase.kind === 'trotar' ? 2 : 1);
+      if (lastIndex.current !== -1 && !cue.isOk()) beep(pos.phase.kind === 'fuerte' || pos.phase.kind === 'maximo' || pos.phase.kind === 'trotar' ? 2 : 1);
       lastIndex.current = pos.index;
     }
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -93,16 +163,28 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
     unlockAudio();
     const base = { protocolId: protocol.id, endedMs: null, skipped: skip, requestId: crypto.randomUUID() };
     if (skip) setSaved({ ...base, stage: 'closing', clock: startClock(Date.now()), endedMs: 0 });
-    else { beep(1); setSaved({ ...base, stage: 'running', clock: startClock(Date.now()) }); }
+    else {
+      setSaved({ ...base, stage: 'running', clock: startClock(Date.now()) });
+      // La pista trae su propio pitido de salida; si el navegador no la acepta, suena el de la página.
+      void cue.play(protocol, 0).then((ok) => { if (!ok) beep(1); });
+    }
   }
-  const pause = () => saved && setSaved({ ...saved, clock: pauseClock(saved.clock, Date.now()) });
-  const resume = () => { unlockAudio(); if (saved) setSaved({ ...saved, clock: resumeClock(saved.clock, Date.now()) }); };
+  const pause = () => { if (saved) { cue.pause(); setSaved({ ...saved, clock: pauseClock(saved.clock, Date.now()) }); } };
+  const resume = () => {
+    unlockAudio();
+    if (!saved) return;
+    const c = resumeClock(saved.clock, Date.now());
+    setSaved({ ...saved, clock: c });
+    void cue.play(protocol, elapsedMs(c, Date.now()) / 1000);
+  };
   const stopEarly = () => {
     if (!saved || !window.confirm('¿Terminar ahora? Se guardará lo que llevas.')) return;
+    cue.stop();
     setSaved({ ...saved, stage: 'closing', endedMs: elapsedMs(saved.clock, Date.now()) });
   };
   const discard = () => {
     if (!window.confirm('¿Descartar esta sesión sin guardar nada?')) return;
+    cue.stop();
     setSaved(null);
   };
 
@@ -174,7 +256,7 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
           </ol>
           <button className="btn primary wide" onClick={() => begin()}>Empezar</button>
           {mode === 'carrera' ? <button className="btn ghost wide" onClick={() => begin(true)}>Hoy no la hago</button> : null}
-          <p className="muted small">Con auriculares oirás los avisos. En el iPhone no puede vibrar y con el móvil en silencio no suena: la pantalla se queda encendida y muestra la fase.</p>
+          <p className="muted small">Los avisos suenan como una pista de audio, pensada para seguir con el móvil bloqueado y en el bolsillo (con auriculares se oyen mejor). 1 pitido: tramo suave; 2: tramo duro o trote; 3 graves: fin. En el iPhone no puede vibrar. Si no suenan, la pantalla se queda encendida y muestra la fase.</p>
         </section>
       </main>
     );
