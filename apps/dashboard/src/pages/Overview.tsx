@@ -8,6 +8,7 @@ import { Sparkline } from '../components/Sparkline';
 import { NowCard } from './Schedule';
 import { TripBanner } from './Trip';
 import { SyncCard } from '../components/SyncCard';
+import { Ring } from '../components/Ring';
 
 /** Datos de los últimos 60 días de todas las áreas activas y su resumen por cuestionario. */
 function useSummaries() {
@@ -34,6 +35,11 @@ export function Overview() {
   const dueNow = pending.filter((f) => dueToday(f.cadence, summaries.get(f.id)!.status, today));
   const later = pending.filter((f) => !dueNow.includes(f));
   const dateLabel = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: s.timezone }).format(new Date());
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: s.timezone }).format(new Date()));
+  const greeting = hour < 6 ? 'Buenas noches' : hour < 13 ? 'Buenos días' : hour < 21 ? 'Buenas tardes' : 'Buenas noches';
+  // Anillo: registros diarios ya hechos hoy.
+  const daily = forms.filter((f) => f.cadence === 'daily');
+  const dailyDone = daily.filter((f) => summaries.get(f.id)?.status.done === true).length;
 
   // Cifras clave: la primera métrica con datos de cada cuestionario diario (peso, sueño…), hasta 3,
   // y las series de pesas de esta semana.
@@ -79,6 +85,7 @@ export function Overview() {
   return (
     <main>
       <header className="page-head">
+        <span className="eyebrow">{greeting}</span>
         <h1>Hoy</h1>
         <p className="muted cap">{dateLabel}</p>
       </header>
@@ -96,6 +103,12 @@ export function Overview() {
       ) : dueNow.length ? (
         <section className="card">
           <h2>Por registrar</h2>
+          {daily.length ? (
+            <div className="ring-wrap">
+              <Ring done={dailyDone} total={daily.length} label={`${dailyDone} de ${daily.length} registros diarios hechos`} />
+              <p className="ring-copy muted small">Registros diarios<span className="serif block">{dailyDone === daily.length ? 'Día completo' : `Te faltan ${daily.length - dailyDone}`}</span></p>
+            </div>
+          ) : null}
           {morning.length ? (
             <Link to={morningPath} className="btn primary wide start-day">
               Empezar el día<span className="block small">{morning.map((m) => m.name).join(' y ')}</span>
