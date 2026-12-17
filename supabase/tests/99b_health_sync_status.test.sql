@@ -40,3 +40,19 @@ select pg_temp.assert_eq('resting hr seen',
 select pg_temp.assert_eq('sleep seen',
   (pg_temp.run_as('authenticated', 'api.health_sync_status(null)')::jsonb ->> 'sleep_last_end')::timestamptz, current_setting('t.at')::timestamptz);
 select pg_temp.assert_eq('hrv key present', pg_temp.run_as('authenticated', 'api.health_sync_status(null)')::jsonb ? 'hrv_last', true);
+
+-- Lectura del pulso por sesión: la lista trae las cifras y `get` trae la serie; extraños y anónimos, nada.
+select pg_temp.as_stranger();
+select pg_temp.assert_fails('authenticated', 'select api.session_hr_list(5)', '%not authorized%');
+select pg_temp.assert_fails('authenticated', format('select api.session_hr_get(%L)', current_setting('t.sid')::uuid), '%not authorized%');
+select pg_temp.assert_fails('anon', 'select api.session_hr_list(5)', '%permission denied%');
+select pg_temp.as_owner();
+select pg_temp.assert_eq('list carries hr figures',
+  (pg_temp.run_as('authenticated', 'api.session_hr_list(60)')::jsonb) @> jsonb_build_array(jsonb_build_object('id', current_setting('t.sid'), 'hr', jsonb_build_object('avg', 130))), true);
+select pg_temp.assert_eq('list has no series', (pg_temp.run_as('authenticated', 'api.session_hr_list(60)')::jsonb -> 0 -> 'hr') ? 'series', false);
+select pg_temp.assert_eq('get carries the series',
+  pg_temp.run_as('authenticated', format('api.session_hr_get(%L)', current_setting('t.sid')))::jsonb -> 'hr' -> 'series', '[[0,120]]'::jsonb);
+select pg_temp.assert_eq('get carries the phases', jsonb_typeof(pg_temp.run_as('authenticated', format('api.session_hr_get(%L)', current_setting('t.sid')))::jsonb -> 'phases'), 'array');
+-- Un agente (conector) puede leer: es solo lectura.
+select pg_temp.as_agent();
+select pg_temp.assert_eq('agent can read the list', jsonb_typeof(pg_temp.run_as('authenticated', 'api.session_hr_list(5)')::jsonb), 'array');
