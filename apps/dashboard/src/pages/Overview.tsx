@@ -7,6 +7,7 @@ import { Link } from '../router';
 import { Sparkline } from '../components/Sparkline';
 import { NowCard } from './Schedule';
 import { TripBanner } from './Trip';
+import { SyncCard } from '../components/SyncCard';
 
 /** Datos de los últimos 60 días de todas las áreas activas y su resumen por cuestionario. */
 function useSummaries() {
@@ -84,6 +85,7 @@ export function Overview() {
 
       <NowCard />
       <TripBanner />
+      <SyncCard />
 
       {s.pendingProposals ? (
         <Link to="/propuestas" className="banner">Claude tiene {s.pendingProposals} {s.pendingProposals === 1 ? 'propuesta' : 'propuestas'} para que decidas.</Link>
