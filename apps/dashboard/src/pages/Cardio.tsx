@@ -43,20 +43,32 @@ function writeSaved(k: string, v: Saved | null) {
 }
 
 
+/** Controles de la pantalla de bloqueo (pausa/seguir): son órdenes del usuario, a diferencia de una pausa del sistema. */
+function setMediaHandlers(h: { pause: () => void; play: () => void } | null) {
+  try {
+    const ms = (navigator as Navigator & { mediaSession?: MediaSession }).mediaSession;
+    if (!ms) return;
+    ms.setActionHandler('pause', h ? h.pause : null);
+    ms.setActionHandler('play', h ? h.play : null);
+  } catch { /* acción no admitida */ }
+}
+
 /**
  * Avisos como pista de audio (un <audio> sigue sonando con el iPhone bloqueado; los pitidos de Web Audio no).
  * `ok` pasa a true cuando el navegador acepta reproducir; mientras no, se usan los pitidos de la página.
  * Hay que empezar dentro de un toque del usuario (Empezar / Seguir).
  */
-function useCueTrack(onExternalPause: () => void, onExternalPlay: () => void) {
+function useCueTrack(onUserPause: () => void, onUserPlay: () => void, onSystemPause: () => void) {
   const track = useRef<{ audio: HTMLAudioElement; url: string; ok: boolean; own: number } | null>(null);
-  const handlers = useRef({ onExternalPause, onExternalPlay });
-  handlers.current = { onExternalPause, onExternalPlay };
+  const handlers = useRef({ onUserPause, onUserPlay, onSystemPause });
+  handlers.current = { onUserPause, onUserPlay, onSystemPause };
+  const lastResume = useRef(0);
 
   const stop = (delayMs = 0) => {
     const t = track.current;
     if (!t) return;
     track.current = null;
+    setMediaHandlers(null);
     const end = () => { try { t.audio.pause(); t.audio.removeAttribute('src'); t.audio.load(); } catch { /* ya parado */ } URL.revokeObjectURL(t.url); };
     if (delayMs > 0) setTimeout(end, delayMs); else end();
   };
@@ -71,8 +83,18 @@ function useCueTrack(onExternalPause: () => void, onExternalPlay: () => void) {
         const audio = new Audio(url);
         audio.preload = 'auto';
         const mine = { audio, url, ok: false, own: 0 };
-        audio.addEventListener('pause', () => { if (track.current === mine && mine.own === 0 && !audio.ended) handlers.current.onExternalPause(); });
-        audio.addEventListener('play', () => { if (track.current === mine && mine.own === 0) handlers.current.onExternalPlay(); });
+        // Pausa que no viene de la app ni de los controles de bloqueo: la hace el sistema (p. ej. iOS al bloquear la pantalla).
+        // El reloj NO se toca (cuenta contra la hora de inicio); solo se intenta retomar el audio, como mucho una vez por segundo.
+        audio.addEventListener('pause', () => {
+          if (track.current !== mine || mine.own !== 0 || audio.ended) return;
+          if (Date.now() - lastResume.current < 1000) return;
+          lastResume.current = Date.now();
+          handlers.current.onSystemPause();
+        });
+        setMediaHandlers({
+          pause: () => { pause(); handlers.current.onUserPause(); },
+          play: () => handlers.current.onUserPlay(),
+        });
         try {
           const ms = (navigator as Navigator & { mediaSession?: MediaSession }).mediaSession;
           if (ms) ms.metadata = new MediaMetadata({ title: protocol.name, artist: 'LIFE OS' });
@@ -81,8 +103,9 @@ function useCueTrack(onExternalPause: () => void, onExternalPlay: () => void) {
       }
       const cur = t;
       cur.own++;
-      if (atSec > 0) { try { cur.audio.currentTime = atSec; } catch { /* aún sin cargar */ } }
-      return cur.audio.play().then(() => { cur.ok = true; cur.own--; return true; }, () => { cur.own--; return false; });
+      // Solo se salta de posición si la pista está parada o va desfasada (así no se corta al volver a la app).
+      if (atSec > 0 && (cur.audio.paused || Math.abs(cur.audio.currentTime - atSec) > 2)) { try { cur.audio.currentTime = atSec; } catch { /* aún sin cargar */ } }
+      return cur.audio.play().then(() => { cur.ok = true; cur.own--; return true; }, () => { cur.own--; cur.ok = false; return false; });
     } catch {
       return Promise.resolve(false);
     }
@@ -138,8 +161,24 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
   // Pausar o seguir desde la pantalla de bloqueo del iPhone también pausa o sigue el reloj.
   const cue = useCueTrack(
     () => { if (saved?.stage === 'running' && saved.clock.pausedAt === null) setSaved({ ...saved, clock: pauseClock(saved.clock, Date.now()) }); },
-    () => { if (saved?.stage === 'running' && saved.clock.pausedAt !== null) setSaved({ ...saved, clock: resumeClock(saved.clock, Date.now()) }); },
+    () => {
+      if (saved?.stage !== 'running' || saved.clock.pausedAt === null) return;
+      const c = resumeClock(saved.clock, Date.now());
+      setSaved({ ...saved, clock: c });
+      void cue.play(protocol, elapsedMs(c, Date.now()) / 1000);
+    },
+    // Pausa del sistema (iOS al bloquear): el reloj sigue; se intenta retomar la pista en el segundo que toca.
+    () => { if (saved?.stage === 'running' && saved.clock.pausedAt === null) void cue.play(protocol, elapsedMs(saved.clock, Date.now()) / 1000); },
   );
+  // Al volver a la app, la pista se retoma en el segundo del reloj si el sistema la había parado.
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState !== 'visible' || saved?.stage !== 'running' || saved.clock.pausedAt !== null) return;
+      void cue.play(protocol, elapsedMs(saved.clock, Date.now()) / 1000);
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   const lastIndex = useRef<number>(-1);
   const clock = saved?.clock;
   const ms = clock ? elapsedMs(clock, now) : 0;
