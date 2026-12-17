@@ -7,7 +7,7 @@ import type { Entry, Field } from '@shared/model.ts';
 import { addDays, localDate } from '@shared/stats.ts';
 import { gymForDate, HOME_GYM, isoWeekday, localTime, trainingGyms, WEEKDAY_NAME, WEEKDAY_SHORT, type Exercise, type TrainingDay, type TrainingMode, type TrainingPlan, type Weekday } from '@shared/plans.ts';
 import { exposuresFor, kgStep, machineChanged, machineOptions, readiness, setsToday, suggest, type Exposure, type Readiness } from '@shared/progression.ts';
-import { loadEntries, useStructure } from '../data';
+import { loadEntries, useAsync, useStructure } from '../data';
 import { Link } from '../router';
 import { explainError, rpc } from '../supabase';
 import { send } from '../outbox';
@@ -678,6 +678,30 @@ function useRest() {
 
 /** Accesos al temporizador de airbike y de carrera: siempre visibles en Entreno, también los días sin cardio, para poder
  *  empezar una sesión o probarla cuando quieras. Incluye el plan de ambos (protocolos y niveles). */
+interface RecentSession { id: string; protocol: string; started_at: string; hr: { avg: number } | null }
+
+/** Últimas sesiones de cardio con su pulso; nada si no hay ninguna o no se pueden leer. */
+function RecentSessions() {
+  const { timezone } = useStructure();
+  const q = useAsync(() => rpc<RecentSession[]>('session_hr_list', { p_limit: 5 }), []);
+  const rows = q.data ?? [];
+  if (!rows.length) return null;
+  const fmt = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: timezone });
+  return (
+    <details>
+      <summary>Sesiones recientes y su pulso</summary>
+      <ul className="list">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <Link to={`/cardio/sesion/${r.id}`} className="grow">{fmt.format(new Date(r.started_at))} · {PROTOCOLS[r.protocol]?.name ?? r.protocol}</Link>
+            <span className="muted small">{r.hr ? `${Math.round(r.hr.avg)} lpm de media` : 'sin pulso'}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function CardioLinks({ date }: { date: string }) {
   const weekday = isoWeekday(date);
   const before = date < RUN_START;
@@ -689,6 +713,7 @@ function CardioLinks({ date }: { date: string }) {
       <Link to={`/cardio/${date}/carrera`} className="btn wide">Carrera con temporizador</Link>
       {before ? <p className="muted small">La primera salida de carrera es el domingo {shortDate(RUN_START, { day: 'numeric', month: 'long' })}. Antes puedes abrirla para ver el nivel 1 o probar los avisos.</p> : null}
       <p className="muted small">El temporizador avisa en cada cambio de fase y registra la sesión al terminar.</p>
+      <RecentSessions />
       <details>
         <summary>Ver el plan de airbike y de carrera</summary>
         <h3>Airbike</h3>
