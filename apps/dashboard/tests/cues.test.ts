@@ -11,25 +11,37 @@ const loud = (wav: Uint8Array, from: number, to: number) => {
 };
 
 describe('avisos sonoros como pista de audio', () => {
-  it('airbike A: 1 pitido al empezar, 2 al empezar cada tramo duro, 1 al volver a suave y 3 graves al terminar', () => {
+  it('airbike A: 2 pitidos al empezar, cuenta atrás 3-2-1 antes de cada cambio, 3 agudos al duro, 2 graves al suave y 4 graves al terminar', () => {
     const p = PROTOCOLS['airbike-a'];
     const cues = cuesFor(p);
-    expect(cues[0]).toMatchObject({ beeps: 1 });
-    // 5' calentar → primer fuerte (2 pitidos) a los 300 s; luego suave (1) a los 340 s
-    expect(cues.find((c) => c.at === 300)).toMatchObject({ beeps: 2, freq: 880 });
-    expect(cues.find((c) => c.at === 340)).toMatchObject({ beeps: 1, freq: 880 });
-    expect(cues.at(-1)).toEqual({ at: totalSeconds(p), beeps: 3, freq: 660 });
-    expect(cues).toHaveLength(p.phases.length + 1);
+    expect(cues[0]).toMatchObject({ beeps: 2, freq: 880 });
+    // 5' calentar → primer fuerte a los 300 s; luego suave a los 340 s
+    expect(cues.filter((c) => c.pip && c.at >= 297 && c.at < 300).map((c) => c.at)).toEqual([297, 298, 299]);
+    expect(cues.find((c) => c.at === 300)).toEqual({ at: 300, beeps: 3, freq: 988 });
+    expect(cues.find((c) => c.at === 340)).toEqual({ at: 340, beeps: 2, freq: 660 });
+    expect(cues.at(-1)).toEqual({ at: totalSeconds(p), beeps: 4, freq: 660 });
+    // 3 pitidos de cuenta atrás por cada fase (también antes del final)
+    expect(cues.filter((c) => c.pip)).toHaveLength(p.phases.length * 3);
   });
 
-  it('la carrera marca trotar con 2 pitidos y andar con 1', () => {
+  it('la carrera marca trotar con 3 agudos y andar con 2 graves', () => {
     const p = PROTOCOLS['carrera-1'];
     const cues = cuesFor(p);
     let acc = 0;
     p.phases.forEach((ph, i) => {
-      if (i > 0) expect(cues.find((c) => c.at === acc)?.beeps).toBe(ph.kind === 'trotar' ? 2 : 1);
+      if (i > 0) expect(cues.find((c) => c.at === acc && !c.pip)).toMatchObject(ph.kind === 'trotar' ? { beeps: 3, freq: 988 } : { beeps: 2, freq: 660 });
       acc += ph.seconds;
     });
+  });
+
+  it('los avisos no se pisan: entre un aviso y el siguiente cabe el primero entero', () => {
+    for (const p of Object.values(PROTOCOLS)) {
+      const cues = cuesFor(p);
+      cues.slice(0, -1).forEach((c, i) => {
+        const dur = c.pip ? 0.08 : (c.beeps - 1) * 0.28 + 0.18;
+        expect(cues[i + 1].at - c.at, `${p.id} @${c.at}`).toBeGreaterThanOrEqual(dur - 1e-9);
+      });
+    }
   });
 
   it('el WAV es válido, dura el protocolo más la cola y tiene silencio entre los avisos', () => {
@@ -45,12 +57,14 @@ describe('avisos sonoros como pista de audio', () => {
     expect(n).toBe(Math.ceil((totalSeconds(p) + CUE_TAIL_S) * SR));
     expect(wav.length).toBe(44 + n);
     expect(dv.getUint32(4, true)).toBe(36 + n);
-    // Suena al empezar, a los 5 min (cambio de fase) y al terminar; en medio, silencio.
+    // Suena al empezar, en la cuenta atrás y a los 5 min (cambio de fase) y al terminar; en medio, silencio.
     expect(loud(wav, 0, 0.3)).toBe(true);
     expect(loud(wav, 300, 300.3)).toBe(true);
     expect(loud(wav, totalSeconds(p), totalSeconds(p) + 1)).toBe(true);
     expect(loud(wav, 10, 290)).toBe(false);
-    expect(loud(wav, 305, 1500)).toBe(false);
+    expect(loud(wav, 296.5, 296.99)).toBe(false);
+    expect(loud(wav, 297, 297.08)).toBe(true); // primer pitido de la cuenta atrás
+    expect(loud(wav, 303, 1190)).toBe(false);
     expect(sample(wav, 100)).toBe(128);
   });
 

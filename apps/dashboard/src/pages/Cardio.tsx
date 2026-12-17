@@ -10,7 +10,7 @@ import {
   airbikeFor, elapsedMs, pauseClock, positionAt, PROTOCOLS, resumeClock, RUN_LEVELS, RUN_START, startClock, suggestLevel,
   totalSeconds, trotMinutes, type Clock, type Phase, type Protocol, type RunEntry,
 } from '@shared/cardio.ts';
-import { buildCueWav } from '@shared/cues.ts';
+import { buildCueWav, changeCue, END_CUE } from '@shared/cues.ts';
 import { loadEntries, useStructure } from '../data';
 import { Link } from '../router';
 import { explainError } from '../supabase';
@@ -147,14 +147,14 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
   useEffect(() => {
     if (!running || !pos) { lastIndex.current = -1; return; }
     if (pos.done) {
-      if (!cue.isOk()) beep(3, 660);
-      cue.stop(4500); // deja sonar los tres pitidos finales de la pista
+      if (!cue.isOk()) beep(END_CUE.beeps, END_CUE.freq);
+      cue.stop(4500); // deja sonar los pitidos finales de la pista
       setSaved({ ...saved!, stage: 'closing', endedMs: totalSeconds(protocol) * 1000 });
       return;
     }
     if (saved!.clock.pausedAt === null) cue.sync(ms / 1000);
     if (lastIndex.current !== pos.index) {
-      if (lastIndex.current !== -1 && !cue.isOk()) beep(pos.phase.kind === 'fuerte' || pos.phase.kind === 'maximo' || pos.phase.kind === 'trotar' ? 2 : 1);
+      if (lastIndex.current !== -1 && !cue.isOk()) { const c = changeCue(pos.phase.kind); beep(c.beeps, c.freq); }
       lastIndex.current = pos.index;
     }
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -166,7 +166,7 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
     else {
       setSaved({ ...base, stage: 'running', clock: startClock(Date.now()) });
       // La pista trae su propio pitido de salida; si el navegador no la acepta, suena el de la página.
-      void cue.play(protocol, 0).then((ok) => { if (!ok) beep(1); });
+      void cue.play(protocol, 0).then((ok) => { if (!ok) beep(2); });
     }
   }
   const pause = () => { if (saved) { cue.pause(); setSaved({ ...saved, clock: pauseClock(saved.clock, Date.now()) }); } };
@@ -256,7 +256,7 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
           </ol>
           <button className="btn primary wide" onClick={() => begin()}>Empezar</button>
           {mode === 'carrera' ? <button className="btn ghost wide" onClick={() => begin(true)}>Hoy no la hago</button> : null}
-          <p className="muted small">Los avisos suenan como una pista de audio, pensada para seguir con el móvil bloqueado y en el bolsillo (con auriculares se oyen mejor). 1 pitido: tramo suave; 2: tramo duro o trote; 3 graves: fin. En el iPhone no puede vibrar. Si no suenan, la pantalla se queda encendida y muestra la fase.</p>
+          <p className="muted small">Los avisos suenan como una pista de audio, pensada para seguir con el móvil bloqueado y en el bolsillo (con auriculares se oyen mejor). Cuenta atrás de 3 pitidos cortos antes de cada cambio; luego 3 agudos si toca un tramo duro o trote, 2 graves si toca suave o andar, y 4 graves al terminar. En el iPhone no puede vibrar. Si no suenan, la pantalla se queda encendida y muestra la fase.</p>
         </section>
       </main>
     );
