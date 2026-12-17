@@ -41,6 +41,7 @@ Ver SPEC-002 §3. Resumen: app de Claude + conector MCP propio (interactivo) y r
 | Workflows `deploy`, `bootstrap`, `backup` | Escritos; manuales salvo la copia diaria. **Sin ejecutar** (faltan sus secretos) |
 | Puente con Apple Health, fase 1 (migración 2026-12-15, `functions/ingest-health`, `_shared/ingest-health.ts`, tarjeta en Ajustes; ADR-0005) | **Escrito y probado** (prueba SQL 98, unitarias, `deno check`). **No desplegado y sin probar con su iPhone** (guía: `docs/runbooks/puente-salud-atajo.md`) |
 | Modo cardio y carrera, fase 2 (`pages/Cardio.tsx`, `_shared/cardio.ts`; sin migración; ADR-0005 D-51 a D-55) | **Escrito y probado** (unitarias y e2e 09). **No desplegado y sin probar en la calle con el iPhone** (avisos sonoros) |
+| Pulso por sesión, fase 3a (migración 2026-12-15 `training_session_hr`, `ingest-health` con `want: pending_sessions` y `session_hr`, `Cardio.tsx` anota la hora; ADR-0005 D-58 y D-59) | **Escrito y probado** (prueba SQL 99, unitarias, e2e 09). **No desplegado y sin probar con el iPhone**: falta el Atajo «Pulso sesiones» y medir cuánto tarda con ≈1.700 lecturas. El análisis en pantalla (media por fase, picos, recuperación) es la fase 3b, sin hacer |
 | Integraciones (Calendar) | **No existen** |
 | Datos personales cargados | **Ninguno** |
 

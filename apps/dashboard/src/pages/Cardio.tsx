@@ -277,6 +277,19 @@ function Closing({ mode, date, saved, protocolId, formId, activeKeys, today, onD
         p_form_id: formId, p_values: picked, p_request_id: saved.requestId, p_occurred_at: occurredAt, p_local_date: date,
         p_note: protocol.name, p_quality: 'manual', p_supersedes_id: null,
       }, `${mode === 'airbike' ? '🚴' : '🏃'} ${protocol.name} ${date}`);
+      // Hora real de la sesión, para traer después su pulso de Salud. Un fallo aquí nunca impide el registro.
+      if (!skipped && saved.endedMs && saved.endedMs >= 60_000) {
+        const startedAt = saved.clock.startedAt;
+        const pausedMs = saved.clock.pausedMs;
+        try {
+          await send('session_window_save', {
+            p_request_id: saved.requestId, p_kind: mode, p_protocol: protocol.id,
+            p_started_at: new Date(startedAt).toISOString(), p_ended_at: new Date(startedAt + saved.endedMs + pausedMs).toISOString(),
+            p_paused_sec: Math.round(pausedMs / 1000),
+            p_phases: protocol.phases.map((x) => ({ kind: x.kind, label: x.label, seconds: x.seconds })),
+          }, `⏱ ${protocol.name} ${date}`);
+        } catch { /* la sesión ya está registrada; el pulso de Salud no se podrá unir a ella */ }
+      }
       onDone({ queued: res === 'queued', minutes: skipped ? null : (m ?? minutes), skipped });
     } catch (e) {
       setErrors([explainError(e)]);

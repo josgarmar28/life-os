@@ -20,6 +20,17 @@ Cada muestra se envía en su propia petición, así no hace falta construir list
 - **Entrenos:** «Buscar muestras de Salud» (Entrenos, últimos 2 días). Por cada uno: `start`, `end`, `sport` (tipo), `distance_m`, `active_kcal` si existen, y `avg_hr`/`max_hr` con «Buscar muestras de Salud» (Frecuencia cardíaca entre el inicio y el fin) y «Calcular estadísticas» (media y máximo). [?] Que tus entrenos de Zepp traigan duración, pulso y distancia.
 - La serie de pulso completa de un entreno puede enviarse como `hr_series` en una futura versión; hoy solo se guardan el resumen y el envío original.
 
+## Pulso de las sesiones de cardio (Atajo «Pulso sesiones»)
+Para unir el pulso de Salud con cada sesión de airbike o carrera. Salud da el pulso casi segundo a segundo durante el ejercicio (≈1 lectura/s; verificado por martagon: ≈18.900 lecturas en un día con entreno) y una por minuto el resto del día. **No se envía el día entero:** solo las franjas de las sesiones que LIFE OS anotó con el temporizador. Los entrenos de Zepp no se pueden leer desde Atajos (la categoría «Entraînements» no existe).
+1. **Obtenir le contenu de l'URL** (POST, mismas cabeceras) con cuerpo JSON `want` = `pending_sessions`. Responde `{"sessions":[{"id","kind","protocol","start","end"}]}` con inicio y fin en ISO 8601 UTC («…Z»). Solo salen sesiones ya terminadas, de los últimos 14 días, desde el 4-ene-2027 y sin pulso aún. Si no hay ninguna, `sessions` está vacío.
+2. **Obtenir la valeur du dictionnaire** `sessions` y **Répéter avec chaque élément**. Dentro:
+   - **Obtenir la date à partir de l'entrée** con `start` y con `end` (dos fechas).
+   - **Trouver des échantillons Santé**: Type = **Fréquence cardiaque**, Date de début **est entre** (start) y (end) (se eligen las variables, igual que con Date ajustée).
+   - **Répéter avec chaque élément** de esas lecturas: **Formater la date** (Date de début, ISO 8601 con la hora) → **Dictionnaire** `at` = fecha formateada, `bpm` = Valeur → **Ajouter à la variable** `Lecturas`.
+   - **Obtenir le contenu de l'URL** (POST): cuerpo JSON con un campo **Tableau** `session_hr` que contiene un **Dictionnaire** con `session_id` = id de la sesión y `samples` (Tableau) = `Lecturas`. Después, **Définir la variable** `Lecturas` a una liste vacía para la siguiente sesión.
+3. La función reduce las lecturas a un punto cada 5 s y guarda media, máximo y mínimo (`health.session_hr`, calidad `measured`). Máximo 8.000 lecturas por envío (≈2 h 15 min de pulso por segundo): una sesión por envío.
+[?] Cuánto tarda el Atajo con ≈1.700 lecturas (28 min) y si «Répéter» las aguanta sin pasarse de tiempo; si fuera lento, se reduce en el propio Atajo (p. ej. «Grouper par» segundos). [?] Que las fechas de inicio y fin que devuelve la función se conviertan bien a fecha en Atajos.
+
 ## Automatización
 Atajos › Automatización › Hora del día › Cada día (p. ej. 06:30) › «Ejecutar inmediatamente». [?] **Salud suele estar protegida con el móvil bloqueado**: si a esa hora el iPhone está bloqueado, el Atajo puede no leer nada. Alternativa: lanzar el Atajo al abrir el dashboard, o a una hora en que lo uses. Si no es fiable tras dos semanas, se prueba Health Auto Export (de pago) con la misma función.
 

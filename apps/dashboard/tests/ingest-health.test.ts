@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INGEST_FROM, IngestError, MAX_ITEMS, normalizePayload, num } from '@shared/ingest-health.ts';
+import { INGEST_FROM, IngestError, MAX_HR_SAMPLES, MAX_ITEMS, normalizePayload, normalizeSessionHr, num, reduceHr } from '@shared/ingest-health.ts';
 
 // Las pruebas de formato usan fechas de diciembre: sin corte. El corte del 4-ene se prueba aparte.
 const norm = (b: unknown) => normalizePayload(b, { from: null });
@@ -161,5 +161,55 @@ describe('puente con Salud: noche a partir de las fases', () => {
     expect(payload.sleep[0].end).toBe('2027-01-04T05:00:00+01:00');
     expect(rejected).toHaveLength(1);
     expect(rejected[0].error).toContain('anterior al 4-ene-2027');
+  });
+});
+
+describe('puente con Salud: pulso por sesión', () => {
+  const id = '3f2b8c5e-1d4a-4e6b-9c7d-0a1b2c3d4e5f';
+  const at = (sec: number) => new Date(Date.parse('2027-01-06T05:00:00Z') + sec * 1000).toISOString().replace('.000Z', '+00:00');
+
+  it('reduce casi un dato por segundo a un punto cada 5 s y calcula media, máximo y mínimo', () => {
+    const samples = Array.from({ length: 30 }, (_, i) => ({ t: 1000 + i, bpm: 100 + i }));
+    const r = reduceHr(samples)!;
+    expect(r.n_raw).toBe(30);
+    expect(r.series).toHaveLength(6);
+    expect(r.series[0]).toEqual([1000, 102]);
+    expect([r.avg_hr, r.max_hr, r.min_hr]).toEqual([114.5, 129, 100]);
+    expect(reduceHr([{ t: 1, bpm: 10 }, { t: 2, bpm: 300 }])).toBeNull();
+  });
+
+  it('normaliza el envío del Atajo (fechas con zona, bpm como texto) y fija el session_id en minúsculas', () => {
+    const { payload, rejected } = normalizeSessionHr({ session_hr: [{ session_id: id.toUpperCase(), samples: [
+      { at: at(0), bpm: '95' }, { at: at(1), bpm: '97,0' }, { at: at(6), bpm: 120 },
+      { at: 'ayer', bpm: 100 }, { at: at(8), bpm: 'x' },
+    ] }] });
+    expect(rejected).toEqual([]);
+    expect(payload.session_hr).toHaveLength(1);
+    expect(payload.session_hr[0].session_id).toBe(id);
+    expect(payload.session_hr[0].n_raw).toBe(3);
+    expect(payload.session_hr[0].series).toHaveLength(2);
+  });
+
+  it('rechaza una sesión mal formada sin tumbar las demás, y dice por qué', () => {
+    const { payload, rejected } = normalizeSessionHr({ session_hr: [
+      { session_id: 'no-es-uuid', samples: [{ at: at(0), bpm: 90 }] },
+      { session_id: id, samples: [] },
+      { session_id: id, samples: [{ at: 'x', bpm: 'y' }, { at: 'z', bpm: 'w' }, { at: at(1), bpm: 90 }] },
+      { session_id: id, samples: [{ at: at(1), bpm: 90 }] },
+    ] });
+    expect(payload.session_hr).toHaveLength(1);
+    expect(rejected.map((r) => [r.index, r.error.split(':')[0].split(' (')[0]])).toEqual([
+      [0, 'session_id no es un identificador válido'], [1, 'samples debe ser una lista con lecturas'], [2, 'demasiadas lecturas ilegibles'],
+    ]);
+  });
+
+  it('aplica el corte del 4-ene y limita el tamaño', () => {
+    const old = normalizeSessionHr({ session_hr: [{ session_id: id, samples: [{ at: '2026-12-08T06:00:00+01:00', bpm: 90 }] }] });
+    expect(old.payload.session_hr).toEqual([]);
+    expect(old.rejected[0].error).toContain('anterior al 4-ene-2027');
+    const many = Array.from({ length: MAX_HR_SAMPLES + 1 }, (_, i) => ({ at: at(i), bpm: 100 }));
+    expect(normalizeSessionHr({ session_hr: [{ session_id: id, samples: many }] }).rejected[0].error).toContain('Demasiadas lecturas');
+    expect(() => normalizeSessionHr({ session_hr: [] })).toThrow(IngestError);
+    expect(() => normalizeSessionHr({})).toThrow(IngestError);
   });
 });
