@@ -43,6 +43,20 @@ function writeSaved(k: string, v: Saved | null) {
 }
 
 
+/**
+ * Con música puesta, un <audio> normal de iOS la corta (categoría «playback», exclusiva). Con «transient» el sistema
+ * deja sonar los pitidos por encima de la música (la baja un momento) sin pararla. No todos los iOS lo admiten:
+ * si no existe `navigator.audioSession`, no se hace nada. Devuelve el tipo que quedó (para la prueba de avisos).
+ */
+function mixWithMusic(): string {
+  try {
+    const as = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (!as) return 'no disponible';
+    as.type = 'transient';
+    return as.type;
+  } catch { return 'error'; }
+}
+
 /** Controles de la pantalla de bloqueo (pausa/seguir): son órdenes del usuario, a diferencia de una pausa del sistema. */
 function setMediaHandlers(h: { pause: () => void; play: () => void } | null) {
   try {
@@ -80,6 +94,7 @@ function useCueTrack(onUserPause: () => void, onUserPlay: () => void, onSystemPa
       let t = track.current;
       if (!t) {
         const url = URL.createObjectURL(new Blob([buildCueWav(protocol) as BlobPart], { type: 'audio/wav' }));
+        mixWithMusic();
         const audio = new Audio(url);
         audio.preload = 'auto';
         const mine = { audio, url, ok: false, own: 0 };
@@ -366,6 +381,7 @@ function AudioTest() {
     stop();
     unlockAudio();
     const url = URL.createObjectURL(new Blob([buildCueWav(TEST_PROTOCOL) as BlobPart], { type: 'audio/wav' }));
+    const session = mixWithMusic();
     const audio = new Audio(url);
     audio.preload = 'auto';
     const timer = setInterval(() => setTick((n) => n + 1), 1000);
@@ -378,7 +394,7 @@ function AudioTest() {
       audio, url, t0: Date.now(),
       off: () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVis); handlers.forEach(([e, h]) => audio.removeEventListener(e, h)); },
     };
-    setLog([]);
+    setLog([`sesión de audio: ${session}`]);
     setStarted(true);
     audio.play().then(() => add('el navegador aceptó reproducir'), (e) => add(`el navegador RECHAZÓ reproducir: ${String(e).slice(0, 60)}`));
   }
