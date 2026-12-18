@@ -72,9 +72,15 @@ export function SyncCard() {
   };
 
   if (allOk && !beforeStart) return <section className="card"><p className="ok-line">Salud al día: todo lo de la pulsera ha llegado.</p></section>;
+  const missing = rows.filter((r) => !r.ok).length;
+  // Plegada por defecto: avisa de cuántas cosas faltan sin ocupar media pantalla; se abre con un toque.
   return (
-    <section className="card" aria-labelledby="sync-h">
-      <h2 id="sync-h">Sincronizar con Salud</h2>
+    <details className="card sync-card" aria-labelledby="sync-h">
+      <summary className="sync-sum">
+        <span className="grow"><h2 id="sync-h">Sincronizar con Salud</h2></span>
+        {missing ? <span className="tag new">{missing} {missing === 1 ? 'pendiente' : 'pendientes'}</span> : <span className="tag">al día</span>}
+        <span className="chev" aria-hidden="true">›</span>
+      </summary>
       {beforeStart ? <p className="banner small">Hasta el 4 de enero el servidor descarta todo lo que llega: puedes probar los botones, pero no se guardará nada.</p> : null}
       <p className="muted small">Abre Zepp un momento para que sincronice con Salud y, con el móvil desbloqueado, pulsa lo que falte; se abre Atajos y, al volver aquí, se marca solo cuando llegan los datos.</p>
       <ul className="todo">
@@ -99,6 +105,6 @@ export function SyncCard() {
         </div>
         <p className="muted small">Tienen que llamarse exactamente como en la app Atajos.</p>
       </details>
-    </section>
+    </details>
   );
 }

@@ -6,6 +6,7 @@ import { summarizeWeek, weekRange, type WeekIndicator } from '@shared/week.ts';
 import { loadEntries, useAsync, useStructure } from '../data';
 import { Skeleton } from '../components/Skeleton';
 import { Link } from '../router';
+import { SectionNav } from '../components/SectionNav';
 
 const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const longDate = (d: string, opts: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-ES', { ...opts, timeZone: 'UTC' });
@@ -39,6 +40,7 @@ export function Week({ date }: { date?: string }) {
 
   return (
     <main>
+      <SectionNav section="cuerpo" />
       <header className="page-head">
         <h1>Semana</h1>
         <div className="row gap week-nav">

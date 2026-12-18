@@ -1,9 +1,9 @@
 // Service worker mínimo: guarda la "carcasa" de la app para abrirla sin conexión y muestra los avisos.
 // NUNCA guarda respuestas de Supabase (datos personales siempre frescos y fuera de la caché).
-const CACHE = 'lifeos-shell-v3';
+const CACHE = 'lifeos-shell-v4';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon.svg'])));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon.svg', '/theme-init.js'])));
   self.skipWaiting();
 });
 

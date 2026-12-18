@@ -17,9 +17,9 @@ test('revisión semanal: cifras de la semana, enlaces y semana que viene', async
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByRole('heading', { name: 'Cuerpo' })).toBeVisible();
 
-  // Desde Más → Revisión semanal; la semana que contiene hoy.
-  await page.locator('nav.tabs').getByRole('link', { name: 'Más' }).click();
-  await page.getByRole('link', { name: /^Revisión semanal/ }).click();
+  // Desde Cuerpo → Revisión; la semana que contiene hoy.
+  await page.locator('nav.tabs').getByRole('link', { name: 'Cuerpo' }).click();
+  await page.getByRole('navigation', { name: 'Cuerpo' }).getByRole('link', { name: 'Revisión' }).click();
   await expect(page.getByRole('heading', { name: 'Revisión semanal' })).toBeVisible();
   await page.goto(`/revision/${today}`);
   const cuerpo = page.getByRole('region', { name: 'Cuerpo' });

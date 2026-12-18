@@ -29,7 +29,9 @@ test('primer acceso: código por correo, crear contraseña y volver a entrar con
   await login(page);
   // Hoy enseña lo que toca; las áreas con sus tendencias están en su propia página.
   await expect(page.getByRole('heading', { name: 'Por registrar' })).toBeVisible();
-  await page.getByRole('link', { name: /Todas las áreas y tendencias/ }).click();
+  await page.getByRole('link', { name: /Cuerpo y tendencias/ }).click();
+  await expect(page.getByRole('heading', { name: 'Cuerpo', exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Cuerpo' }).getByRole('link', { name: 'Áreas' }).click();
   for (const area of ['Sueño', 'Entrenamiento', 'Cuerpo', 'Nutrición', 'Planificación', 'Proyectos', 'Finanzas', 'Pelo']) {
     await expect(card(page, new RegExp(area))).toBeVisible();
   }
@@ -217,8 +219,8 @@ test('sin cobertura: la app abre, registra en el teléfono y lo envía al volver
 
 test('semana: indicadores de todas las áreas día a día', async ({ page }) => {
   await login(page);
-  await page.locator('nav.tabs').getByRole('link', { name: 'Más' }).click();
-  await page.getByRole('link', { name: /^Semana/ }).click();
+  await page.locator('nav.tabs').getByRole('link', { name: 'Cuerpo' }).click();
+  await page.getByRole('navigation', { name: 'Cuerpo' }).getByRole('link', { name: 'Semana' }).click();
   await expect(page.getByRole('heading', { name: 'Semana', exact: true })).toBeVisible();
   // Lunes y martes abre la semana anterior; aquí miramos la que contiene hoy.
   await page.goto(`/semana/${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' })}`);

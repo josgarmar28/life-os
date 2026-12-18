@@ -12,6 +12,7 @@ import { Link, navigate } from '../router';
 import { explainError, rpc } from '../supabase';
 import { shortDate, usePlans } from '../plans';
 import { PackCard } from './TripPack';
+import { SectionNav } from '../components/SectionNav';
 
 const GYM_KEY = 'lifeos.trip.gym';
 const readGym = (): { opens: string; commute: number } => {
@@ -39,6 +40,7 @@ export function TripList() {
   const past = live.filter((t) => !next.includes(t)).sort((a, b) => b.date_from.localeCompare(a.date_from)).slice(0, 5);
   return (
     <main>
+      <SectionNav section="plan" />
       <header className="page-head"><h1>Viaje</h1><p className="muted">Prepara de una vez entreno, agenda, comida, compra y sueño.</p></header>
       <div className="stack">
         <Link to="/viaje/nuevo" className="btn primary wide">✈️ Me voy a España</Link>

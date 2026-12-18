@@ -8,6 +8,7 @@ import { useStructure } from '../data';
 import { Link } from '../router';
 import { explainError, rpc } from '../supabase';
 import { shortDate, usePlans, usePlansFor, useTripDay } from '../plans';
+import { SectionNav } from '../components/SectionNav';
 
 export function Schedule({ date: initial }: { date?: string }) {
   const s = useStructure();
@@ -33,6 +34,7 @@ export function Schedule({ date: initial }: { date?: string }) {
   if (!plans.schedule && !p.loading) {
     return (
       <main>
+        <SectionNav section="plan" />
         <header className="page-head"><h1>Horario</h1></header>
         <p>Aún no hay horario. Impórtalo en <Link to="/ajustes">Ajustes → Planes</Link> o pídeselo a Claude.</p>
       </main>
@@ -41,6 +43,7 @@ export function Schedule({ date: initial }: { date?: string }) {
 
   return (
     <main>
+      <SectionNav section="plan" />
       <header className="page-head">
         <h1>Horario</h1>
         <div className="row gap week-nav">

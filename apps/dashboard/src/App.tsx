@@ -28,6 +28,8 @@ import { LaundryPage } from './wardrobe/LaundryPage';
 import { ClosetsManage } from './wardrobe/ClosetsManage';
 import { PlansProvider, usePlans } from './plans';
 import { PageSkeleton } from './components/Skeleton';
+import { SectionNav, tabOf } from './components/SectionNav';
+import { Body } from './pages/Body';
 
 const OWNER_KEY = 'lifeos.owner';
 const readKey = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -124,6 +126,7 @@ function Shell({ path, loc }: { path: string; loc: { search: string } }) {
   if (path === '/' || path === '') page = <Overview />;
   else if ((m = match('/a/:area/:form/nuevo', path))) page = <EntryForm key={path} areaSlug={m.area} formSlug={m.form} />;
   else if ((m = match('/a/:area/:form/editar/:id', path))) page = <EntryForm key={path} areaSlug={m.area} formSlug={m.form} entryId={m.id} />;
+  else if (path === '/cuerpo') page = <Body />;
   else if (path === '/a') page = <AreasIndex />;
   else if ((m = match('/a/:area', path))) page = <AreaPage key={path} slug={m.area} />;
   else if (path === '/gestion') page = <ManageList />;
@@ -156,11 +159,9 @@ function Shell({ path, loc }: { path: string; loc: { search: string } }) {
   else if (path === '/ajustes') page = <Settings />;
   else page = <main><p>Página no encontrada.</p><Link to="/">Ir al inicio</Link></main>;
 
-  const MORE = ['/mas', '/semana', '/revision', '/viaje', '/armario', '/a', '/gestion', '/propuestas', '/ajustes'];
-  const under = (to: string) => path === to || path.startsWith(`${to}/`);
-  const isOn = (to: string) => (to === '/' ? path === '/' : to === '/mas' ? MORE.some(under) : under(to));
+  const current = tabOf(path);
   const tab = (to: string, label: string, badge?: number) => (
-    <Link to={to} className={isOn(to) ? 'tab on' : 'tab'} aria-current={isOn(to) ? 'page' : undefined}>
+    <Link to={to} className={current === to ? 'tab on' : 'tab'} aria-current={current === to ? 'page' : undefined}>
       <TabIcon name={to} />
       <span>{label}{badge ? <span className="badge">{badge}</span> : null}</span>
     </Link>
@@ -175,9 +176,9 @@ function Shell({ path, loc }: { path: string; loc: { search: string } }) {
       <Toaster />
       <nav className="tabs">
         {tab('/', 'Hoy')}
-        {tab('/horario', 'Horario')}
+        {tab('/horario', 'Plan')}
         {tab('/entreno', 'Entreno')}
-        {tab('/compra', 'Compra')}
+        {tab('/cuerpo', 'Cuerpo')}
         {tab('/mas', 'Más', s.pendingProposals)}
       </nav>
     </>
@@ -187,6 +188,7 @@ function Shell({ path, loc }: { path: string; loc: { search: string } }) {
 function AreasIndex() {
   return (
     <main>
+      <SectionNav section="cuerpo" />
       <header className="page-head"><h1>Áreas</h1><p className="muted">Cada área con sus registros y tendencias.</p></header>
       <AreaCards />
       <Link to="/gestion" className="btn wide">Crear, modificar o archivar áreas</Link>
@@ -198,9 +200,9 @@ function AreasIndex() {
 function TabIcon({ name }: { name: string }) {
   const paths: Record<string, string> = {
     '/': 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
-    '/horario': 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
+    '/horario': 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 13h3M8 16.5h6',
     '/entreno': 'M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11',
-    '/compra': 'M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6M9 20.5h.01M17 20.5h.01',
+    '/cuerpo': 'M3 12h4l2.5-6.5 4 13 2.5-6.5H21',
     '/mas': 'M5 12h.01M12 12h.01M19 12h.01',
   };
   return (
