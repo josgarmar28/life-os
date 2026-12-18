@@ -35,10 +35,10 @@ test('viaje: vista previa, preparar de golpe, cambios a mano que sobreviven y ca
     await expect(planes.getByText(/^Guardado:/)).toBeVisible();
   }
 
-  // Desde Más → Viaje.
+  // Desde Plan → Viaje.
   await page.goto('/');
-  await page.locator('nav.tabs').getByRole('link', { name: 'Más' }).click();
-  await page.getByRole('link', { name: /^Viaje/ }).click();
+  await page.locator('nav.tabs').getByRole('link', { name: 'Plan' }).click();
+  await page.getByRole('navigation', { name: 'Plan' }).getByRole('link', { name: 'Viaje' }).click();
   await expect(page.getByText('Aún no hay viajes.')).toBeVisible();
   await page.getByRole('link', { name: /Me voy a España/ }).click();
 

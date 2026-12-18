@@ -6,6 +6,7 @@ import { gymLabel, gymOf, HOME_GYM, PLAN_LABEL, parsePlanFile, planSummary, type
 import { shortDate, usePlans } from '../plans';
 import { PushCard } from '../components/PushCard';
 import { BridgeCard } from '../components/BridgeCard';
+import { THEME_OPTIONS, useThemePref } from '../theme';
 
 interface Activity { ts: string; actor: string; action: string; table_name: string; row_id: string | null }
 
@@ -27,6 +28,7 @@ export function Settings() {
   const [outbox, setOutbox] = useState<Pending[]>(readOutbox());
   const [email, setEmail] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [themePref, setThemePref] = useThemePref();
 
   useEffect(() => {
     const on = () => setOutbox(readOutbox());
@@ -56,6 +58,21 @@ export function Settings() {
   return (
     <main>
       <header className="page-head"><h1>Ajustes</h1><p className="muted">{email} · zona horaria {s.timezone}</p></header>
+
+      <section className="card" aria-labelledby="theme-h">
+        <h2 id="theme-h">Apariencia</h2>
+        <div className="theme-grid" role="radiogroup" aria-label="Tema">
+          {THEME_OPTIONS.map((o) => (
+            <button key={o.value} type="button" role="radio" aria-checked={themePref === o.value} data-pick={o.value}
+              className={themePref === o.value ? 'theme-opt on' : 'theme-opt'} onClick={() => setThemePref(o.value)}>
+              <span className="theme-swatch" aria-hidden="true" />
+              <span className="theme-name">{o.label}</span>
+              <span className="muted small">{o.hint}</span>
+            </button>
+          ))}
+        </div>
+        <p className="muted small">Se guarda solo en este dispositivo.</p>
+      </section>
 
       {outbox.length ? (
         <section className="card">

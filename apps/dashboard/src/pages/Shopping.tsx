@@ -9,6 +9,7 @@ import { useStructure } from '../data';
 import { Link } from '../router';
 import { explainError, rpc } from '../supabase';
 import { fmtChf, fmtNum, shortDate, usePlans, usePlansFor, type OrderRow } from '../plans';
+import { SectionNav } from '../components/SectionNav';
 
 type Tab = 'lista' | 'despensa' | 'pedidos';
 const STORAGES: Storage[] = ['nevera', 'congelador', 'despensa'];
@@ -30,10 +31,11 @@ export function Shopping({ tab }: { tab: Tab }) {
   );
 
   if (!meals && !p.loading) {
-    return <main><header className="page-head"><h1>Compra</h1></header><p>Aún no hay menú. Impórtalo en <Link to="/ajustes">Ajustes → Planes</Link> o pídeselo a Claude.</p></main>;
+    return <main><SectionNav section="plan" /><header className="page-head"><h1>Compra</h1></header><p>Aún no hay menú. Impórtalo en <Link to="/ajustes">Ajustes → Planes</Link> o pídeselo a Claude.</p></main>;
   }
   return (
     <main>
+      <SectionNav section="plan" />
       <header className="page-head">
         <h1>Compra</h1>
         {plans.meals?.preview ? <p className="banner">Vista previa: este menú empieza el {shortDate(plans.meals.row.valid_from, { day: 'numeric', month: 'long' })}. Hasta entonces la despensa no descuenta nada.</p> : null}

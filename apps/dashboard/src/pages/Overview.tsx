@@ -82,17 +82,20 @@ export function Overview() {
     );
   };
 
+  const headline = !entries.data ? dateLabel
+    : dueNow.length ? `${dueNow.length === 1 ? 'Te falta 1 registro' : `Te faltan ${dueNow.length} registros`} para cerrar el día.`
+      : 'Todo registrado. Buen día.';
+
   return (
     <main>
       <header className="page-head">
-        <span className="eyebrow">{greeting}</span>
+        <span className="eyebrow">{greeting} · {dateLabel}</span>
         <h1>Hoy</h1>
-        <p className="muted cap">{dateLabel}</p>
+        <p className="muted">{headline}</p>
       </header>
 
       <NowCard />
       <TripBanner />
-      <SyncCard />
 
       {s.pendingProposals ? (
         <Link to="/propuestas" className="banner">Claude tiene {s.pendingProposals} {s.pendingProposals === 1 ? 'propuesta' : 'propuestas'} para que decidas.</Link>
@@ -160,7 +163,9 @@ export function Overview() {
         </section>
       ) : null}
 
-      <Link to="/a" className="btn wide ghost">Todas las áreas y tendencias ›</Link>
+      <SyncCard />
+
+      <Link to="/cuerpo" className="btn wide ghost">Cuerpo y tendencias ›</Link>
       <Link to="/viaje" className="btn wide ghost">✈️ Me voy a España ›</Link>
       {!areas.length && !s.loading ? (
         <p className="muted">No hay áreas activas. <Link to="/gestion">Crea la primera</Link>.</p>

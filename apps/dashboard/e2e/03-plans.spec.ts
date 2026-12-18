@@ -177,7 +177,8 @@ test('otro gimnasio: periodo de viaje, mantenimiento con historial aparte y exce
 
 test('compra: contar la despensa, lista de lo que falta, pedir y recibir', async ({ page }) => {
   await login(page);
-  await page.locator('nav.tabs').getByRole('link', { name: 'Compra' }).click();
+  await page.locator('nav.tabs').getByRole('link', { name: 'Plan' }).click();
+  await page.getByRole('navigation', { name: 'Plan' }).getByRole('link', { name: 'Compra' }).click();
   await page.getByRole('navigation', { name: 'Compra' }).getByRole('link', { name: 'Despensa' }).click();
   await expect(card(page, 'Despensa')).toContainText('sin contar');
   await page.getByRole('button', { name: 'Contar la despensa' }).click();
