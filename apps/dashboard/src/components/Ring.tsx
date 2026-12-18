@@ -12,9 +12,8 @@ export function Ring({ done, total, size = 84, label }: { done: number; total: n
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#ff9a76" />
-            <stop offset="0.55" stopColor="#a78bfa" />
-            <stop offset="1" stopColor="#5eead4" />
+            <stop offset="0" style={{ stopColor: 'var(--accent-2)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--accent)' }} />
           </linearGradient>
         </defs>
         <circle className="track" cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} />

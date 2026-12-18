@@ -13,7 +13,7 @@ export const THEME_OPTIONS: { value: ThemePref; label: string; hint: string }[] 
 ];
 
 const KEY = 'lifeos.theme';
-const META: Record<Theme, string> = { calm: '#f6eee9', glass: '#0c0a1b', night: '#000000' };
+const META: Record<Theme, string> = { calm: '#f5f4f2', glass: '#17100c', night: '#000000' };
 
 export function readTheme(): ThemePref {
   try {
