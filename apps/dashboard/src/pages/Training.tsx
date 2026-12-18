@@ -9,6 +9,8 @@ import { gymForDate, HOME_GYM, isoWeekday, localTime, trainingGyms, WEEKDAY_NAME
 import { exposuresFor, kgStep, machineChanged, machineOptions, readiness, setsToday, suggest, type Exposure, type Readiness } from '@shared/progression.ts';
 import { loadEntries, useAsync, useStructure } from '../data';
 import { Link } from '../router';
+import { Icon } from '../components/Icon';
+import { Empty } from '../components/Empty';
 import { explainError, rpc } from '../supabase';
 import { send } from '../outbox';
 import { shortDate, usePlans } from '../plans';
@@ -149,7 +151,7 @@ export function Training({ date: initial }: { date?: string }) {
   });
 
   if (!plan && !p.loading) {
-    return <main><header className="page-head"><h1>Entreno</h1></header><p>Aún no hay rutina. Impórtala en <Link to="/ajustes">Ajustes → Planes</Link> o pídesela a Claude.</p></main>;
+    return <main><header className="page-head"><h1>Entreno</h1></header><Empty icon="dumbbell" title="Aún no hay rutina."><p>Impórtala en Ajustes › Planes o pídesela a Claude.</p><Link to="/ajustes" className="btn">Ir a Ajustes</Link></Empty></main>;
   }
   if (!sesionForm) return <main><h1>Entreno</h1><p className="error">Falta el cuestionario Entrenamiento › Sesión de pesas.</p></main>;
 
@@ -280,7 +282,7 @@ export function Training({ date: initial }: { date?: string }) {
                 <span className="grow">
                   <strong>{l.name}</strong>
                   <span className="block small">{l.today}</span>
-                  <span className={`block small ${l.better === true ? 'ok-text' : l.better === false ? 'warn-text' : 'muted'}`}>{l.better === true ? '▲ ' : l.better === false ? '▼ ' : ''}{l.change}</span>
+                  <span className={`block small ${l.better === true ? 'ok-text' : l.better === false ? 'warn-text' : 'muted'}`}>{l.better === true ? <Icon name="arrow-up-right" size={13} strokeWidth={2.4} /> : l.better === false ? <Icon name="arrow-down-right" size={13} strokeWidth={2.4} /> : null} {l.change}</span>
                   {l.next ? <span className="block small muted">Próxima vez: {l.next}</span> : null}
                 </span>
               </li>
@@ -333,7 +335,7 @@ export function Training({ date: initial }: { date?: string }) {
           </details>
         ) : null}
         {gyms.length > 1 ? <GymPeriods gyms={gyms.filter((g) => g.gym !== HOME_GYM)} today={today} /> : null}
-        <p className="muted small"><Link to={`/entreno/${addDays(date, -1)}`}>← {WEEKDAY_NAME[isoWeekday(addDays(date, -1))]}</Link> · <Link to={`/entreno/${addDays(date, 1)}`}>{WEEKDAY_NAME[isoWeekday(addDays(date, 1))]} →</Link></p>
+        <p className="muted small"><Link to={`/entreno/${addDays(date, -1)}`} className="back-link inline"><Icon name="arrow-left" size={14} />{WEEKDAY_NAME[isoWeekday(addDays(date, -1))]}</Link> · <Link to={`/entreno/${addDays(date, 1)}`}><span className="back-link inline">{WEEKDAY_NAME[isoWeekday(addDays(date, 1))]}<Icon name="arrow-right" size={14} /></span></Link></p>
       </main>
     );
   }
@@ -600,7 +602,7 @@ function LineCard({ ex, line, hist, level, mode, open, activeSet, onOpen, onEdit
               <button key={i} type="button" className={st.done ? 'set-row done' : 'set-row'} onClick={() => onEdit(i)} aria-label={`Serie ${i + 1}: ${st.done ? 'hecha, tocar para corregir' : 'pendiente'}`}>
                 <span className="muted">{i + 1}</span>
                 <span className="grow tabular">{st.kg ? `${st.kg} kg` : '–'} × {st.reps || '–'}{st.rir ? ` @${st.rir}` : ''}{Number(st.molestia) > 0 ? ` · molestia ${st.molestia}` : ''}</span>
-                <span aria-hidden="true">{st.done ? '✓' : ''}</span>
+                <span aria-hidden="true">{st.done ? <Icon name="check" size={14} strokeWidth={3} /> : null}</span>
               </button>
             ))}
           </div>
@@ -708,9 +710,19 @@ function CardioLinks({ date }: { date: string }) {
   const mins = (id: string) => Math.round(totalSeconds(PROTOCOLS[id]!) / 60);
   return (
     <section className="card">
-      <h2>Cardio y carrera</h2>
-      <Link to={`/cardio/${date}/airbike`} className="btn wide">Airbike con temporizador (hoy: protocolo {airbikeFor(weekday) === 'airbike-a' ? 'A' : 'B'})</Link>
-      <Link to={`/cardio/${date}/carrera`} className="btn wide">Carrera con temporizador</Link>
+      <h2 className="h-icon"><Icon name="heart-pulse" />Cardio y carrera</h2>
+      <div className="launch-list">
+        <Link to={`/cardio/${date}/airbike`} className="launch">
+          <span className="icon"><Icon name="bike" /></span>
+          <span className="grow">Airbike con temporizador<span className="muted small block">Hoy: protocolo {airbikeFor(weekday) === 'airbike-a' ? 'A' : 'B'} · {mins(airbikeFor(weekday))} min</span></span>
+          <span className="chev"><Icon name="chevron-right" /></span>
+        </Link>
+        <Link to={`/cardio/${date}/carrera`} className="launch">
+          <span className="icon"><Icon name="footprints" /></span>
+          <span className="grow">Carrera con temporizador<span className="muted small block">Andar y trotar por fases, con avisos</span></span>
+          <span className="chev"><Icon name="chevron-right" /></span>
+        </Link>
+      </div>
       {before ? <p className="muted small">La primera salida de carrera es el domingo {shortDate(RUN_START, { day: 'numeric', month: 'long' })}. Antes puedes abrirla para ver el nivel 1 o probar los avisos.</p> : null}
       <p className="muted small">El temporizador avisa en cada cambio de fase y registra la sesión al terminar.</p>
       <RecentSessions />

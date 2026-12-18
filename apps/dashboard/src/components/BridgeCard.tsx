@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { explainError, ingestUrl, rpc } from '../supabase';
 import { useAsync } from '../data';
+import { Icon } from './Icon';
 
 interface Status {
   has_token: boolean;
@@ -57,7 +58,7 @@ export function BridgeCard() {
 
   return (
     <section className="card" aria-labelledby="bridge-h">
-      <h2 id="bridge-h">Puente con Salud (pulsera)</h2>
+      <h2 id="bridge-h" className="h-icon"><Icon name="watch" />Puente con Salud (pulsera)</h2>
       <p className="small">Un Atajo del iPhone envía a tu Supabase lo que Zepp guarda en Apple Health (sueño, pulso en reposo, HRV y entrenos). Sin terceros y sin coste. El token solo permite enviar datos: no puede leer nada.</p>
       {s ? (
         <p className="small" role="status">

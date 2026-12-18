@@ -1,4 +1,4 @@
-// Temas: «Calm» (claro, cálido), «Glass» (oscuro con montañas) y «Noche» (negro puro, el más sobrio).
+// Temas: «Calm» (claro, cálido), «Glass» (oscuro con curvas de nivel) y «Noche» (negro puro, el más sobrio).
 // «Automático» sigue el modo del iPhone. La elección se guarda solo en este dispositivo.
 import { useEffect, useState } from 'react';
 
@@ -8,7 +8,7 @@ export type Theme = Exclude<ThemePref, 'auto'>;
 export const THEME_OPTIONS: { value: ThemePref; label: string; hint: string }[] = [
   { value: 'auto', label: 'Automático', hint: 'Como el iPhone' },
   { value: 'calm', label: 'Calm', hint: 'Claro y cálido' },
-  { value: 'glass', label: 'Glass', hint: 'Oscuro con montañas' },
+  { value: 'glass', label: 'Glass', hint: 'Oscuro con curvas de nivel' },
   { value: 'night', label: 'Noche', hint: 'Negro puro' },
 ];
 

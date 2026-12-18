@@ -4,6 +4,7 @@ import { fromB64url } from '@shared/webpush.ts';
 import { explainError, rpc, supabase } from '../supabase';
 import { useAsync } from '../data';
 import { shortDate } from '../plans';
+import { Icon } from './Icon';
 
 interface Reminder { key: 'dia' | 'semana'; enabled: boolean; at: string; days: number[] }
 interface Settings {
@@ -159,7 +160,7 @@ export function PushCard() {
 
   return (
     <section className="card push-card" aria-labelledby="push-h">
-      <h2 id="push-h">Avisos</h2>
+      <h2 id="push-h" className="h-icon"><Icon name="bell" />Avisos</h2>
       {!can ? (
         <p className="small">{isIos() && !standalone()
           ? 'En el iPhone, los avisos funcionan con la app en la pantalla de inicio (Safari › Compartir › «Añadir a pantalla de inicio»). Ábrela desde allí y vuelve aquí.'

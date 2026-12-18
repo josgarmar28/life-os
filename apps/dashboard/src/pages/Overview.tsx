@@ -9,6 +9,7 @@ import { NowCard } from './Schedule';
 import { TripBanner } from './Trip';
 import { SyncCard } from '../components/SyncCard';
 import { Ring } from '../components/Ring';
+import { Glyph, Icon } from '../components/Icon';
 
 /** Datos de los últimos 60 días de todas las áreas activas y su resumen por cuestionario. */
 function useSummaries() {
@@ -73,10 +74,10 @@ export function Overview() {
     return (
       <li key={f.id}>
         <Link to={`/a/${a.slug}/${f.slug}/nuevo`} className="todo-item">
-          <span className="todo-icon" aria-hidden="true">{a.icon}</span>
+          <span className="todo-icon"><Glyph value={a.icon} slug={a.slug} /></span>
           <span className="grow">{f.name}</span>
           <span className="muted small">{summaries.get(f.id)?.status.label}</span>
-          <span className="chev" aria-hidden="true">›</span>
+          <span className="chev"><Icon name="chevron-right" /></span>
         </Link>
       </li>
     );
@@ -146,7 +147,7 @@ export function Overview() {
           <div className="tiles">
             {tiles.map((t) => (
               <Link key={t.key} to={`/a/${t.area.slug}`} className="tile">
-                <span className="muted small">{t.area.icon} {t.label}</span>
+                <span className="tile-label"><Glyph value={t.area.icon} slug={t.area.slug} />{t.label}</span>
                 <span className="tile-value">{formatValue(t.sum.field, t.sum.last!.value)}</span>
                 <span className="muted small">{t.sum.avg7 !== null ? `media 7 d: ${formatStat(t.sum.field, t.sum.avg7)}` : 'sin media aún'}{t.sum.delta7 !== null && Math.abs(t.sum.delta7) >= 0.05 ? ` (${formatDelta(t.sum.field, t.sum.delta7)})` : ''}</span>
                 <Sparkline series={t.sum.series} today={today} height={28} />
@@ -154,7 +155,7 @@ export function Overview() {
             ))}
             {weekSets !== null ? (
               <Link to="/a/entreno" className="tile">
-                <span className="muted small">🏋️ Series de pesas</span>
+                <span className="tile-label"><Icon name="dumbbell" />Series de pesas</span>
                 <span className="tile-value">{weekSets}</span>
                 <span className="muted small">esta semana</span>
               </Link>
@@ -165,8 +166,10 @@ export function Overview() {
 
       <SyncCard />
 
-      <Link to="/cuerpo" className="btn wide ghost">Cuerpo y tendencias ›</Link>
-      <Link to="/viaje" className="btn wide ghost">✈️ Me voy a España ›</Link>
+      <div className="shortcuts">
+        <Link to="/cuerpo" className="shortcut"><Icon name="activity" /><span>Cuerpo y tendencias</span><Icon name="chevron-right" className="shortcut-go" /></Link>
+        <Link to="/viaje" className="shortcut"><Icon name="plane" /><span>Me voy a España</span><Icon name="chevron-right" className="shortcut-go" /></Link>
+      </div>
       {!areas.length && !s.loading ? (
         <p className="muted">No hay áreas activas. <Link to="/gestion">Crea la primera</Link>.</p>
       ) : null}
@@ -186,7 +189,7 @@ export function AreaCards() {
           return (
             <section className="card" key={a.id}>
               <div className="card-head">
-                <h2 className="area-h"><Link to={`/a/${a.slug}`} className="area-title"><span className="icon">{a.icon}</span>{a.name}</Link></h2>
+                <h2 className="area-h"><Link to={`/a/${a.slug}`} className="area-title"><span className="icon"><Glyph value={a.icon} slug={a.slug} /></span>{a.name}</Link></h2>
               </div>
               {own.map((f) => {
                 const sum = summaries.get(f.id);
@@ -199,19 +202,19 @@ export function AreaCards() {
                       <span className="muted small">{sum?.status.last ? `último ${sum.status.last.slice(5).split('-').reverse().join('/')}` : CADENCE_LABEL[f.cadence]}</span>
                       <Link to={`/a/${a.slug}/${f.slug}/nuevo`} className="btn small">Registrar</Link>
                     </div>
-                    {sum?.fields.map((x) => (
-                      <div key={x.field.id} className="metric">
-                        <div className="metric-text">
+                    <div className="metrics">
+                      {sum?.fields.map((x) => (
+                        <div key={x.field.id} className="mtile">
                           <span className="muted small">{x.field.label}</span>
                           <span className="metric-value">{x.last ? formatValue(x.field, x.last.value) : '—'}</span>
                           <span className="muted small">
                             {x.avg7 !== null ? `media 7 d: ${formatStat(x.field, x.avg7)}${x.n7 < 4 ? ` (${x.n7} d)` : ''}` : 'sin datos esta semana'}
-                            {x.delta7 !== null && Math.abs(x.delta7) >= 0.05 ? ` · ${formatDelta(x.field, x.delta7)} vs. semana anterior` : ''}
+                            {x.delta7 !== null && Math.abs(x.delta7) >= 0.05 ? ` · ${formatDelta(x.field, x.delta7)}` : ''}
                           </span>
+                          <Sparkline series={x.series} today={today} />
                         </div>
-                        <Sparkline series={x.series} today={today} />
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 );
               })}

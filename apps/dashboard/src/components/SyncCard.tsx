@@ -2,6 +2,7 @@
 // Atajo pulsar para lo que falta. Los Atajos se lanzan con el móvil desbloqueado (Salud solo se deja leer así) y la tarjeta
 // se marca sola cuando llegan los datos. Sin automatización de iOS: la pulsación es del dueño.
 import { useEffect, useState } from 'react';
+import { Icon } from './Icon';
 import { addDays, localDate } from '@shared/stats.ts';
 import { INGEST_FROM } from '@shared/ingest-health.ts';
 import { useAsync, useStructure } from '../data';
@@ -79,7 +80,7 @@ export function SyncCard() {
       <summary className="sync-sum">
         <span className="grow"><h2 id="sync-h">Sincronizar con Salud</h2></span>
         {missing ? <span className="tag new">{missing} {missing === 1 ? 'pendiente' : 'pendientes'}</span> : <span className="tag">al día</span>}
-        <span className="chev" aria-hidden="true">›</span>
+        <span className="chev"><Icon name="chevron-right" /></span>
       </summary>
       {beforeStart ? <p className="banner small">Hasta el 4 de enero el servidor descarta todo lo que llega: puedes probar los botones, pero no se guardará nada.</p> : null}
       <p className="muted small">Abre Zepp un momento para que sincronice con Salud y, con el móvil desbloqueado, pulsa lo que falte; se abre Atajos y, al volver aquí, se marca solo cuando llegan los datos.</p>

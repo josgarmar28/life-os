@@ -1,4 +1,5 @@
 import { Skeleton } from '../components/Skeleton';
+import { Empty } from '../components/Empty';
 import { useState } from 'react';
 import type { FieldType, Proposal } from '@shared/model.ts';
 import { CADENCE_LABEL, TYPE_LABEL } from '@shared/model.ts';
@@ -50,7 +51,7 @@ export function Proposals() {
         <p className="muted">Claude no cambia la estructura por su cuenta: lo propone y tú decides.</p></header>
       {error ? <p className="error">{error}</p> : null}
       {list.loading && !list.data ? <Skeleton rows={3} /> : null}
-      {!pending.length && list.data ? <p className="ok-line">No hay nada pendiente.</p> : null}
+      {!pending.length && list.data ? <Empty icon="sparkles" title="No hay nada pendiente."><p>Cuando Claude proponga un cambio, lo decides aquí.</p></Empty> : null}
       {pending.map((p) => (
         <section className="card" key={p.id}>
           <h2>{KIND_LABEL[p.kind]}</h2>
@@ -100,7 +101,7 @@ function Summary({ p }: { p: Proposal }) {
     || (area && f.area_id === area.id && f.slug === (x.form ?? (p.kind.startsWith('form.') ? x.slug : undefined))));
   const field = p.kind.startsWith('field.') ? s.fields.find((f) => f.id === x.id || (form && f.form_id === form.id && f.key === x.key)) : undefined;
   const isNew = p.kind === 'area.save' ? !area : p.kind === 'form.save' ? !form : p.kind === 'field.save' ? !field : false;
-  const where = [area ? `${area.icon} ${area.name}` : text(x.area), form?.name ?? text(x.form)].filter(Boolean).join(' › ');
+  const where = [area ? area.name : text(x.area), form?.name ?? text(x.form)].filter(Boolean).join(' › ');
   const tag = p.kind.endsWith('.archive') || p.kind === 'note' ? null : <span className={isNew ? 'tag new' : 'tag'}>{isNew ? 'Nuevo' : 'Modifica'}</span>;
 
   switch (p.kind) {

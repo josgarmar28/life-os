@@ -7,6 +7,7 @@ import { shortDate, usePlans } from '../plans';
 import { PushCard } from '../components/PushCard';
 import { BridgeCard } from '../components/BridgeCard';
 import { THEME_OPTIONS, useThemePref } from '../theme';
+import { Icon, type IconName } from '../components/Icon';
 
 interface Activity { ts: string; actor: string; action: string; table_name: string; row_id: string | null }
 
@@ -21,6 +22,11 @@ const ACTION_LABEL: Record<string, string> = {
   'ingest.token_create': 'Token del puente con Salud creado', 'ingest.token_revoke': 'Token del puente con Salud revocado',
   'proposal.create': 'Propuesta nueva', 'proposal.applied': 'Propuesta aprobada', 'proposal.rejected': 'Propuesta rechazada', 'proposal.failed': 'Propuesta fallida', 'proposal.expired': 'Propuesta caducada',
 };
+
+const JUMPS: [string, string, IconName][] = [
+  ['theme-h', 'Apariencia', 'palette'], ['push-h', 'Avisos', 'bell'], ['bridge-h', 'Salud', 'watch'],
+  ['s-planes', 'Planes', 'file-up'], ['s-conector', 'Conector', 'plug'], ['s-datos', 'Datos', 'database'],
+];
 
 export function Settings() {
   const s = useStructure();
@@ -58,9 +64,14 @@ export function Settings() {
   return (
     <main>
       <header className="page-head"><h1>Ajustes</h1><p className="muted">{email} · zona horaria {s.timezone}</p></header>
+      <nav className="jump" aria-label="Ir a una sección">
+        {JUMPS.map(([id, label, icon]) => (
+          <button key={id} type="button" className="chip chip-icon" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Icon name={icon} size={16} />{label}</button>
+        ))}
+      </nav>
 
       <section className="card" aria-labelledby="theme-h">
-        <h2 id="theme-h">Apariencia</h2>
+        <h2 id="theme-h" className="h-icon"><Icon name="palette" />Apariencia</h2>
         <div className="theme-grid" role="radiogroup" aria-label="Tema">
           {THEME_OPTIONS.map((o) => (
             <button key={o.value} type="button" role="radio" aria-checked={themePref === o.value} data-pick={o.value}
@@ -76,7 +87,7 @@ export function Settings() {
 
       {outbox.length ? (
         <section className="card">
-          <h2>Pendiente de enviar ({outbox.length})</h2>
+          <h2 className="h-icon"><Icon name="upload" />Pendiente de enviar ({outbox.length})</h2>
           <ul className="list">
             {outbox.map((p, i) => (
               <li key={p.queuedAt + i}>
@@ -98,25 +109,25 @@ export function Settings() {
       <PasswordCard />
 
       <section className="card">
-        <h2>Conector de Claude</h2>
+        <h2 id="s-conector" className="h-icon"><Icon name="plug" />Conector de Claude</h2>
         <p className="small">En Claude: Ajustes › Conectores › Añadir conector personalizado, con esta URL. Al conectar, te pedirá entrar aquí y aprobar el acceso.</p>
         <code className="copy">{mcpUrl || 'Sin configurar'}</code>
         <p className="muted small">Claude puede leer y registrar datos. Para cambiar áreas, cuestionarios o campos solo puede proponer; decides tú en Propuestas.</p>
       </section>
 
       <section className="card">
-        <h2>Instalar en el iPhone</h2>
+        <h2 id="s-iphone" className="h-icon"><Icon name="smartphone" />Instalar en el iPhone</h2>
         <p className="small">En Safari: botón Compartir › «Añadir a pantalla de inicio». Se abre como una app y funciona sin conexión para registrar (se envía al volver la red).</p>
       </section>
 
       <section className="card">
-        <h2>Tus datos</h2>
+        <h2 id="s-datos" className="h-icon"><Icon name="database" />Tus datos</h2>
         <p className="small">Descarga todo (estructura, registros y su historial, planes, despensa y pedidos) en un archivo JSON. Las copias automáticas cifradas las hace GitHub cada día.</p>
         <button className="btn" disabled={exporting} onClick={() => void exportAll()}>{exporting ? 'Preparando…' : 'Exportar todo'}</button>
       </section>
 
       <section className="card">
-        <h2>Actividad reciente</h2>
+        <h2 id="s-actividad" className="h-icon"><Icon name="history" />Actividad reciente</h2>
         {activity.error ? <p className="error">{activity.error}</p> : null}
         <ul className="list">
           {(activity.data ?? []).map((a, i) => (
@@ -161,7 +172,7 @@ function PasswordCard() {
 
   return (
     <section className="card">
-      <h2>Contraseña</h2>
+      <h2 id="s-pass" className="h-icon"><Icon name="shield-check" />Contraseña</h2>
       <p className="small">Para entrar desde la app del iPhone y al conectar Claude. Guárdala en tu gestor de contraseñas.</p>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <label>Nueva contraseña<input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
@@ -228,7 +239,7 @@ function PlansCard() {
   const kinds: PlanKind[] = ['schedule', 'training', 'meals'];
   return (
     <section className="card">
-      <h2>Planes</h2>
+      <h2 id="s-planes" className="h-icon"><Icon name="file-up" />Planes</h2>
       <p className="small">Horario, rutina y menú con su compra. Importa el archivo de planes (o pide a Claude una versión nueva y apruébala en Propuestas). Cada versión rige desde su fecha; las anteriores se guardan.</p>
       {kinds.map((k) => {
         const rows = p.plans.filter((r) => r.kind === k).sort((a, b) => b.version - a.version);

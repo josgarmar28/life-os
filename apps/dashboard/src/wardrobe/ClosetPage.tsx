@@ -5,6 +5,8 @@ import {
   facetCounts, filterGarments, sortGarments, spent, storageUsage, totalPieces, type Filters, type SortKey,
 } from '@shared/wardrobe.ts';
 import { Link } from '../router';
+import { Icon } from '../components/Icon';
+import { Empty } from '../components/Empty';
 import { explainError, rpc } from '../supabase';
 import { showToast } from '../toast';
 import { reloadWardrobe, useSignedUrls, useWardrobe } from './store';
@@ -130,9 +132,8 @@ export function ClosetPage() {
 
       {w.loading && !w.loaded ? <p className="muted">Cargando…</p> : null}
       {w.loaded && !shown.length ? (
-        <p className="muted pad">
-          {live.length ? 'Ninguna prenda coincide con la búsqueda.' : <>Aún no hay prendas. <Link to="/armario/nueva">Añade la primera</Link>: con una foto y el tipo basta.</>}
-        </p>
+        live.length ? <Empty icon="search" title="Ninguna prenda coincide con la búsqueda." />
+          : <Empty icon="shirt" title="Aún no hay prendas."><p>Con una foto y el tipo basta.</p><Link to="/armario/nueva" className="btn primary">Añadir la primera</Link></Empty>
       ) : null}
 
       <p className="muted small count-line" aria-live="polite">{shown.length ? `${shown.length} ${shown.length === 1 ? 'prenda' : 'prendas'}` : ''}</p>
@@ -142,8 +143,8 @@ export function ClosetPage() {
           const inner = (
             <>
               <Thumb g={g} photo={w.photosBy.get(g.id)?.main} urls={urls} />
-              {g.worn ? <span className="corner worn" title="Usada, a lavar">🧺</span> : null}
-              {selecting ? <span className={on ? 'pick-mark on' : 'pick-mark'} aria-hidden="true">{on ? '✓' : ''}</span> : null}
+              {g.worn ? <span className="corner worn" title="Usada, a lavar"><Icon name="washing-machine" size={14} /></span> : null}
+              {selecting ? <span className={on ? 'pick-mark on' : 'pick-mark'} aria-hidden="true">{on ? <Icon name="check" size={14} strokeWidth={3} /> : null}</span> : null}
               <span className="wname">{g.name}</span>
               <span className="wmeta muted small">
                 {categoryLabel(g.category)} <ColorDots colors={g.colors} />

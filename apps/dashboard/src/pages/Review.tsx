@@ -6,6 +6,7 @@ import { loadEntries, useAsync, useStructure } from '../data';
 import { usePlans, usePlansFor } from '../plans';
 import { Skeleton } from '../components/Skeleton';
 import { Link } from '../router';
+import { Glyph, Icon } from '../components/Icon';
 import { SectionNav } from '../components/SectionNav';
 
 const longDate = (d: string, opts: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-ES', { ...opts, timeZone: 'UTC' });
@@ -19,7 +20,7 @@ function change(m: ReviewMetric) {
   if (Math.abs(m.delta) < 1e-9) return <span className="muted small">= semana anterior</span>;
   const abs = Math.abs(m.delta);
   const txt = m.type === 'duration' ? `${Math.round(abs)} min` : `${formatNumber(abs, 1)}${m.unit ? ` ${m.unit}` : ''}`;
-  return <span className="muted small">{m.delta > 0 ? '▲' : '▼'} {txt} vs. anterior</span>;
+  return <span className="muted small">{m.delta > 0 ? <Icon name="arrow-up-right" size={13} strokeWidth={2.4} /> : <Icon name="arrow-down-right" size={13} strokeWidth={2.4} />} {txt} vs. anterior</span>;
 }
 
 export function Review({ date }: { date?: string }) {
@@ -44,9 +45,9 @@ export function Review({ date }: { date?: string }) {
       <header className="page-head">
         <h1>Revisión semanal</h1>
         <div className="row gap week-nav">
-          <Link to={`/revision/${addDays(start, -7)}`} className="btn small ghost" aria-label="Semana anterior">‹</Link>
+          <Link to={`/revision/${addDays(start, -7)}`} className="btn small ghost" aria-label="Semana anterior"><Icon name="chevron-left" size={18} /></Link>
           <span className="grow center">{longDate(start, { day: 'numeric', month: 'short' })} – {longDate(end, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-          {!isCurrent ? <Link to={`/revision/${addDays(start, 7)}`} className="btn small ghost" aria-label="Semana siguiente">›</Link> : <span className="btn small ghost disabled" aria-hidden="true">›</span>}
+          {!isCurrent ? <Link to={`/revision/${addDays(start, 7)}`} className="btn small ghost" aria-label="Semana siguiente"><Icon name="chevron-right" size={18} /></Link> : <span className="btn small ghost disabled" aria-hidden="true"><Icon name="chevron-right" size={18} /></span>}
         </div>
       </header>
       {entries.error ? <p className="error">{entries.error}</p> : null}
@@ -68,7 +69,7 @@ export function Review({ date }: { date?: string }) {
 
           {review.kcal_filter && review.has_data ? (
             <section className="card" aria-label="Ajuste de kcal">
-              <h2>🎯 ¿Cuenta para ajustar las kcal?</h2>
+              <h2 className="h-icon"><Icon name="target" />¿Cuenta para ajustar las kcal?</h2>
               {review.kcal_filter.lines.map((l, k) => k === 0 ? <p key={l}><strong>{l}</strong></p> : <p key={l} className="small">{l}</p>)}
               <p className="muted small">Filtro de nutrición (§3c): limpia con 12 de 14 comidas según el plan; las semanas atípicas no cuentan.</p>
             </section>
@@ -76,7 +77,7 @@ export function Review({ date }: { date?: string }) {
 
           {review.sections.map((sec) => (sec.metrics.some((m) => m.avg !== null) || sec.lines.length) ? (
             <section className="card" key={sec.key} aria-label={sec.title}>
-              <h2>{sec.icon} {sec.title}</h2>
+              <h2 className="h-icon"><Glyph value={sec.icon} slug={sec.key} />{sec.title}</h2>
               <ul className="list">
                 {sec.metrics.filter((m) => m.avg !== null).map((m) => (
                   <li key={m.label}>
@@ -92,13 +93,13 @@ export function Review({ date }: { date?: string }) {
 
           {review.crosses.length ? (
             <section className="card" aria-label="Cruces">
-              <h2>🔗 Cómo se cruzan</h2>
+              <h2 className="h-icon"><Icon name="link" />Cómo se cruzan</h2>
               {review.crosses.map((c) => <p key={c} className="small">{c}</p>)}
             </section>
           ) : null}
 
           <section className="card" aria-label="Semana que viene">
-            <h2>📅 Semana que viene</h2>
+            <h2 className="h-icon"><Icon name="calendar-days" />Semana que viene</h2>
             {review.clashes.length ? (
               <ul className="list">
                 {review.clashes.map((c) => <li key={c.text}><span className="grow">{c.text}</span>{c.kind === 'viaje' ? <Link to="/viaje" className="btn small">Viaje</Link> : c.kind === 'pedido' || c.kind === 'entrega' ? <Link to="/compra/pedidos" className="btn small">Pedidos</Link> : <Link to="/horario" className="btn small">Horario</Link>}</li>)}
