@@ -583,13 +583,13 @@ a.block-link { display: block; color: inherit; text-decoration: none; }
 
 /* ---------- Modo cardio y carrera: pantalla de sesión legible de un vistazo ----------
    El color indica la fase; todos los textos son blancos sobre fondos oscuros (contraste ≥ 6:1). */
-.cardio-run { --tone: #1e40af; --tone-2: #172a74; color: #fff; position: fixed; inset: 0; z-index: 20; max-width: none; margin: 0; overflow-y: auto; animation: none;
+.cardio-run { --tone: #3a2a20; --tone-2: #1c130e; color: #fff; position: fixed; inset: 0; z-index: 20; max-width: none; margin: 0; overflow-y: auto; animation: none;
   background: radial-gradient(80% 50% at 50% 0%, rgb(255 255 255 / 0.16), transparent 70%), linear-gradient(180deg, var(--tone), var(--tone-2));
   padding: calc(14px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; transition: background-color 0.25s; }
-.cardio-run.tone-hard { --tone: #b91c1c; --tone-2: #7f1313; }
-.cardio-run.tone-easy { --tone: #166534; --tone-2: #0e4524; }
-.cardio-run.tone-calm { --tone: #1e40af; --tone-2: #172a74; }
-.cardio-run.tone-paused { --tone: #374151; --tone-2: #1f2937; }
+.cardio-run.tone-hard { --tone: #a8321f; --tone-2: #66180d; }
+.cardio-run.tone-easy { --tone: #4f6234; --tone-2: #2b3619; }
+.cardio-run.tone-calm { --tone: #3a2a20; --tone-2: #1c130e; }
+.cardio-run.tone-paused { --tone: #57534e; --tone-2: #292524; }
 .cardio-run p { margin: 0; color: #fff; }
 .cardio-name { font-size: 0.9rem; text-align: center; letter-spacing: 0.04em; }
 .cardio-stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6px; }
@@ -607,7 +607,7 @@ a.block-link { display: block; color: inherit; text-decoration: none; }
 .cardio-next p { font-size: 1.15rem; }
 .cardio-total { font-size: 0.95rem !important; }
 .cardio-actions { display: flex; flex-direction: column; gap: 12px; }
-.cardio-run .btn.big { min-height: 66px; font-size: 1.3rem; font-weight: 700; background: #fff; color: #0f172a; border-color: #fff; border-radius: 30px; }
+.cardio-run .btn.big { min-height: 66px; font-size: 1.3rem; font-weight: 700; background: #fff; color: #2b1e17; border-color: #fff; border-radius: 30px; }
 .cardio-minor { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; }
 .cardio-run .btn.ghost { color: #fff; border-color: #fff; background: transparent; }
 .cardio-run .link.danger { color: #fff; text-decoration: underline; }
@@ -846,3 +846,37 @@ h2.h-icon > .ico { color: var(--accent); font-size: 1.1rem; }
 .closing-form .field-line:has(.scale) > label { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sp-3); }
 .closing-form .field-line:has(.scale) > label input { width: 84px; flex: none; text-align: center; }
 .scale { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+/* Entreno v6: modo gym más compacto (la tarjeta del ejercicio sumaba dos paddings) */
+.workout .card { padding: var(--sp-4); margin-bottom: var(--sp-3); }
+.workout .card > h2 { margin: 0 0 var(--sp-2); }
+.workout .card p { margin-bottom: var(--sp-2); }
+.workout .line { padding: 0; }
+.workout .line-head { padding: var(--sp-3) var(--sp-4); min-height: 56px; }
+.workout .line.open > :not(.line-head) { margin-left: var(--sp-3); margin-right: var(--sp-3); }
+.workout .line.open > :last-child { margin-bottom: var(--sp-3); }
+.workout .suggestion { padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); }
+.workout .set-editor { padding: var(--sp-3); gap: var(--sp-2); }
+.workout .num-stepper .btn.step, .workout .num-stepper input { min-height: 48px; }
+.workout .sets { gap: var(--sp-2); margin: var(--sp-2) 0; }
+.workout .set-row { min-height: 46px; padding: 6px var(--sp-3); }
+.workout .pre-card .pre-row { padding: 4px 0; }
+.workout .machine-btn.wide { margin-top: var(--sp-2); }
+.workout .end-actions { margin: 0 0 var(--sp-2); }
+.workout .page-head { margin-bottom: var(--sp-3); }
+.session-bar { margin-bottom: var(--sp-2); }
+
+/* Cronómetro de cardio v6: paleta de marca, icono de fase, etiquetas que no se parten */
+.cardio-ico { display: inline-flex; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 50%; background: rgb(255 255 255 / 0.16); border: 1px solid rgb(255 255 255 / 0.22); color: #fff; margin-bottom: 4px; }
+.cardio-rpe > span { display: inline-block; padding: 6px 18px; border-radius: 999px; background: rgb(0 0 0 / 0.26); border: 1px solid rgb(255 255 255 / 0.18); font-size: 1.1rem; font-weight: 650; white-space: nowrap; }
+.cardio-bar { height: 14px; border-radius: 7px; background: rgb(0 0 0 / 0.32); }
+.cardio-bar > span { border-radius: 7px; }
+.cardio-next-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cardio-next-line .nowrap { white-space: nowrap; }
+.cardio-next-line .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 2px solid rgb(255 255 255 / 0.85); background: var(--tone); }
+.cardio-next-line .dot.tone-hard { background: #d9573f; }
+.cardio-next-line .dot.tone-easy { background: #8aa35c; }
+.cardio-next-line .dot.tone-calm { background: #8a6e5a; }
+.cardio-run .btn.big:active { transform: scale(0.98); }
+.workout .machine-btn.wide { width: auto; display: flex; }
+.workout .pre-card .chips.tight .chip { min-width: 40px; min-height: 40px; padding: 4px 0; }
