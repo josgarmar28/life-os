@@ -27,6 +27,8 @@ interface Draft {
   template: Weekday;
   startedAt: string | null;
   pre: (number | null)[];
+  /** El cuestionario previo se saltó (no es obligatorio). */
+  preSkipped?: boolean;
   lines: LineDraft[];
   cardio: Record<string, { minutes: string; rpe: string; done: boolean }>;
   notes: string;
@@ -55,6 +57,16 @@ function firstPending(d: Draft | null): { line: number; set: number } | null {
   return null;
 }
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s % 60)).padStart(2, '0')}`;
+
+/** Estimación de la duración del día: series × (descanso + ~40 s de la serie) y los minutos de cardio. */
+function dayStats(day: TrainingDay) {
+  const lifts = day.exercises.filter((x) => x.type === 'compuesto' || x.type === 'aislamiento');
+  const sets = lifts.reduce((a, x) => a + (x.sets ?? 0), 0);
+  const liftSec = lifts.reduce((a, x) => a + (x.sets ?? 0) * ((x.rest_s ?? 90) + 40), 0);
+  const other = day.exercises.filter((x) => x.type === 'cardio' || x.type === 'movilidad').reduce((a, x) => a + (x.minutes ?? 0), 0);
+  return { count: day.exercises.length, sets, minutes: Math.round(liftSec / 60 + other) };
+}
+const DAY_ICON = { pesas: 'dumbbell', cardio: 'bike', descanso: 'moon' } as const;
 
 function readJson<T>(key: string): T | null {
   try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : null; } catch { return null; }
@@ -252,10 +264,16 @@ export function Training({ date: initial }: { date?: string }) {
     }
   }
 
+  const prevDay = addDays(date, -1);
+  const nextDay = addDays(date, 1);
   const header = (
     <header className="page-head">
       <h1>Entreno</h1>
-      <p className="muted cap">{shortDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}{day ? ` · ${day.name}` : ''}</p>
+      <nav className="day-nav" aria-label="Cambiar de día">
+        <Link to={`/entreno/${prevDay}`} className="day-step" aria-label={`Día anterior: ${WEEKDAY_NAME[isoWeekday(prevDay)]}`}><Icon name="arrow-left" size={16} /></Link>
+        <span className="day-date cap">{shortDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        <Link to={`/entreno/${nextDay}`} className="day-step" aria-label={`Día siguiente: ${WEEKDAY_NAME[isoWeekday(nextDay)]}`}><Icon name="arrow-right" size={16} /></Link>
+      </nav>
       {gyms.length > 1 && draft ? <p className="muted small">{current?.label}{mode === 'mantenimiento' ? ' · mantenimiento' : ''}</p> : null}
       {current?.plan.preview ? <p className="banner">Vista previa: esta rutina empieza el {shortDate(current.plan.row.valid_from, { day: 'numeric', month: 'long' })}.</p> : null}
     </header>
@@ -264,15 +282,16 @@ export function Training({ date: initial }: { date?: string }) {
   if (summary) {
     return (
       <main className="session-summary">
-        <header className="page-head">
+        <header className="page-head done-head">
+          <span className="done-badge"><Icon name="circle-check" size={26} /></span>
           <p className="muted">Sesión terminada</p>
           <h1>{summary.dayName}</h1>
         </header>
         {summary.queued ? <p className="banner">Sin conexión: la sesión está guardada en el móvil y se enviará sola al volver la cobertura.</p> : null}
         <div className="tiles summary-tiles">
-          <div className="tile"><span className="muted small">Series</span><span className="tile-value">{summary.setsDone}<small>/{summary.setsPlanned}</small></span></div>
-          <div className="tile"><span className="muted small">Duración</span><span className="tile-value">{summary.minutes !== null ? `${summary.minutes} min` : '—'}</span></div>
-          <div className="tile"><span className="muted small">Mejoras</span><span className="tile-value">{summary.improved}<small>/{summary.lines.length}</small></span></div>
+          <div className="tile"><span className="tile-label"><Icon name="layers" size={14} />Series</span><span className="tile-value">{summary.setsDone}<small>/{summary.setsPlanned}</small></span></div>
+          <div className="tile"><span className="tile-label"><Icon name="timer" size={14} />Duración</span><span className="tile-value">{summary.minutes !== null ? `${summary.minutes} min` : '—'}</span></div>
+          <div className="tile"><span className="tile-label"><Icon name="trending-up" size={14} />Mejoras</span><span className="tile-value">{summary.improved}<small>/{summary.lines.length}</small></span></div>
         </div>
         <section className="card">
           <h2>Ejercicio a ejercicio</h2>
@@ -316,17 +335,45 @@ export function Training({ date: initial }: { date?: string }) {
             {mode === 'mantenimiento' ? <p className="muted small">Mantenimiento: misma carga que la última vez aquí, RIR 1-2 y sin fallo. Su progreso va aparte y no decide escalones de {gyms.find((g) => g.gym === HOME_GYM)?.label ?? 'casa'}.</p> : null}
           </section>
         ) : null}
-        {day && day.kind !== 'descanso' ? (
-          <section className="card">
-            <h2>{day.name}</h2>
-            {day.notes ? <p className="muted small">{day.notes}</p> : null}
-            <ol className="plan-list">
-              {day.exercises.map((x) => <li key={x.key}><span className="grow">{x.name}{x.machine ? <span className="muted small"> · {x.machine}</span> : null}</span><span className="muted small">{target(x)}</span></li>)}
-            </ol>
-            {date > today ? <p className="muted small">Es un día futuro: aquí ves lo que toca; el registro se abre ese día.</p>
-              : <button className="btn primary wide" onClick={() => start(day)}>Empezar</button>}
-          </section>
-        ) : <p>Hoy no toca sesión{day ? ` (${day.name})` : ''}.</p>}
+        {day ? (() => {
+          const st = dayStats(day);
+          const rest = day.kind === 'descanso';
+          const bike = day.kind === 'cardio' && day.exercises.some((x) => /airbike|bici/i.test(`${x.key} ${x.name}`)) && date <= today;
+          return (
+            <section className={`card day-card ${day.kind}`}>
+              <div className="day-id">
+                <span className="day-badge"><Icon name={DAY_ICON[day.kind]} size={22} /></span>
+                <div className="grow">
+                  <h2>{day.name}</h2>
+                  {rest ? <p className="muted small">Día de descanso</p> : (
+                    <p className="day-meta small">
+                      <span>{st.count} {st.count === 1 ? 'ejercicio' : 'ejercicios'}</span>
+                      {st.sets ? <span>{st.sets} series</span> : null}
+                      {st.minutes ? <span>≈ {st.minutes} min</span> : null}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {day.notes ? <p className="muted small">{day.notes}</p> : null}
+              {rest ? <p className="small">Hoy no toca sesión. Si lo necesitas, puedes hacer la de otro día o abrir el cardio aquí debajo.</p> : (
+                <ol className="plan-list numbered">
+                  {day.exercises.map((x) => (
+                    <li key={x.key}>
+                      <span className="grow">{x.name}{x.machine ? <span className="muted small block">{x.machine}</span> : null}</span>
+                      <span className="plan-target small tabular">{target(x)}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {rest ? null : date > today ? <p className="muted small">Es un día futuro: aquí ves lo que toca; el registro se abre ese día.</p> : (
+                <div className="stack">
+                  {bike ? <Link to={`/cardio/${date}/airbike`} className="btn primary wide"><Icon name="bike" size={18} />Airbike con temporizador</Link> : null}
+                  <button className={bike ? 'btn wide' : 'btn primary wide'} onClick={() => start(day)}>{bike ? 'Empezar sin temporizador' : 'Empezar'}</button>
+                </div>
+              )}
+            </section>
+          );
+        })() : <p>Hoy no toca sesión.</p>}
         <CardioLinks date={date <= today ? date : today} />
         {others.length && date <= today ? (
           <details className="card">
@@ -335,7 +382,6 @@ export function Training({ date: initial }: { date?: string }) {
           </details>
         ) : null}
         {gyms.length > 1 ? <GymPeriods gyms={gyms.filter((g) => g.gym !== HOME_GYM)} today={today} /> : null}
-        <p className="muted small"><Link to={`/entreno/${addDays(date, -1)}`} className="back-link inline"><Icon name="arrow-left" size={14} />{WEEKDAY_NAME[isoWeekday(addDays(date, -1))]}</Link> · <Link to={`/entreno/${addDays(date, 1)}`}><span className="back-link inline">{WEEKDAY_NAME[isoWeekday(addDays(date, 1))]}<Icon name="arrow-right" size={14} /></span></Link></p>
       </main>
     );
   }
@@ -405,15 +451,23 @@ export function Training({ date: initial }: { date?: string }) {
         <div className="progress" aria-hidden="true"><span style={{ width: `${totalSets ? (100 * doneSets) / totalSets : 0}%` }} /></div>
       </div>
 
-      <section className="card">
+      <section className="card pre-card">
         {preDone && !preOpen ? (
           <div className="row gap">
             <span className="grow small">Antes de empezar: {draft.pre.join(' · ')}.{level.level === 'normal' ? ` ${level.text}` : ''}</span>
             <button className="btn small ghost" onClick={() => setPreOpen(true)}>Cambiar</button>
           </div>
+        ) : draft.preSkipped && !preOpen && !preDone ? (
+          <div className="row gap">
+            <span className="grow small muted">Cuestionario previo saltado.</span>
+            <button className="btn small ghost" onClick={() => setPreOpen(true)}>Contestar</button>
+          </div>
         ) : (
           <>
-            <h2>Antes de empezar (30 s)</h2>
+            <div className="row gap pre-head">
+              <div className="grow"><h2>Antes de empezar</h2><p className="muted small">30 s · 1 = mal, 5 = bien</p></div>
+              {!preDone ? <button className="btn small ghost" onClick={() => { update((d) => { d.preSkipped = true; }); setPreOpen(false); }}>Omitir</button> : null}
+            </div>
             {PRE.map((q, i) => (
               <div key={q.key} className="pre-row">
                 <span className="grow small">{q.label}</span>
@@ -428,7 +482,7 @@ export function Training({ date: initial }: { date?: string }) {
             {preDone ? <button className="btn small" onClick={() => setPreOpen(false)}>Listo</button> : null}
           </>
         )}
-        {level.level !== 'normal' ? <p className="banner">{level.text}</p> : !preDone || preOpen ? <p className="muted small">{level.text}</p> : null}
+        {level.level !== 'normal' ? <p className="banner">{level.text}</p> : !preDone && !draft.preSkipped ? <p className="muted small">{level.text}</p> : null}
       </section>
 
       {draft.lines.map((l, li) => {
@@ -449,7 +503,7 @@ export function Training({ date: initial }: { date?: string }) {
             <h2>{x.name}</h2>
             {x.notes ? <p className="muted small">{x.notes}</p> : null}
             {x.type === 'cardio' ? (
-              <div className="row gap">
+              <div className="row gap fields-2">
                 <label className="grow">Minutos<input inputMode="decimal" value={c.minutes} onChange={(e) => update((d) => { d.cardio[x.key] = { ...c, minutes: e.target.value }; })} /></label>
                 <label className="grow">Esfuerzo (RPE 1-10)<input inputMode="numeric" value={c.rpe} onChange={(e) => update((d) => { d.cardio[x.key] = { ...c, rpe: e.target.value }; })} /></label>
               </div>
@@ -563,7 +617,8 @@ function LineCard({ ex, line, hist, level, mode, open, activeSet, onOpen, onEdit
       <button className="line-head" onClick={onOpen} aria-expanded={open}>
         <span className="grow">
           <strong>{line.name}</strong>
-          <span className="muted small block">{line.machine ? `${line.machine} · ` : ''}{target(ex)}{ex.rest_s ? ` · ${mmss(ex.rest_s)}` : ''}</span>
+          <span className="muted small block">{line.machine || 'Sin máquina anotada'}</span>
+          <span className="targets small tabular"><span>{ex.sets} × {ex.reps?.[0]}-{ex.reps?.[1]}{ex.per_side ? ' por lado' : ''}</span>{ex.rir ? <span>RIR {ex.rir[0]}-{ex.rir[1]}</span> : null}{ex.rest_s ? <span><Icon name="timer" size={12} /> {mmss(ex.rest_s)}</span> : null}</span>
         </span>
         <span className={done === line.sets.length ? 'tag new' : 'tag'}>{done}/{line.sets.length}</span>
       </button>
@@ -690,8 +745,8 @@ function RecentSessions() {
   if (!rows.length) return null;
   const fmt = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: timezone });
   return (
-    <details>
-      <summary>Sesiones recientes y su pulso</summary>
+    <>
+      <h3>Sesiones recientes y su pulso</h3>
       <ul className="list">
         {rows.map((r) => (
           <li key={r.id}>
@@ -700,7 +755,7 @@ function RecentSessions() {
           </li>
         ))}
       </ul>
-    </details>
+    </>
   );
 }
 
@@ -709,25 +764,25 @@ function CardioLinks({ date }: { date: string }) {
   const before = date < RUN_START;
   const mins = (id: string) => Math.round(totalSeconds(PROTOCOLS[id]!) / 60);
   return (
-    <section className="card">
+    <section className="card cardio-card">
       <h2 className="h-icon"><Icon name="heart-pulse" />Cardio y carrera</h2>
-      <div className="launch-list">
-        <Link to={`/cardio/${date}/airbike`} className="launch">
+      <div className="launch-grid">
+        <Link to={`/cardio/${date}/airbike`} className="launch tile-launch" aria-label="Airbike con temporizador">
           <span className="icon"><Icon name="bike" /></span>
-          <span className="grow">Airbike con temporizador<span className="muted small block">Hoy: protocolo {airbikeFor(weekday) === 'airbike-a' ? 'A' : 'B'} · {mins(airbikeFor(weekday))} min</span></span>
-          <span className="chev"><Icon name="chevron-right" /></span>
+          <strong>Airbike</strong>
+          <span className="muted small">Hoy: {airbikeFor(weekday) === 'airbike-a' ? 'A' : 'B'} · {mins(airbikeFor(weekday))} min</span>
         </Link>
-        <Link to={`/cardio/${date}/carrera`} className="launch">
+        <Link to={`/cardio/${date}/carrera`} className="launch tile-launch" aria-label="Carrera con temporizador">
           <span className="icon"><Icon name="footprints" /></span>
-          <span className="grow">Carrera con temporizador<span className="muted small block">Andar y trotar por fases, con avisos</span></span>
-          <span className="chev"><Icon name="chevron-right" /></span>
+          <strong>Carrera</strong>
+          <span className="muted small">Andar y trotar por fases</span>
         </Link>
       </div>
       {before ? <p className="muted small">La primera salida de carrera es el domingo {shortDate(RUN_START, { day: 'numeric', month: 'long' })}. Antes puedes abrirla para ver el nivel 1 o probar los avisos.</p> : null}
-      <p className="muted small">El temporizador avisa en cada cambio de fase y registra la sesión al terminar.</p>
-      <RecentSessions />
       <details>
-        <summary>Ver el plan de airbike y de carrera</summary>
+        <summary>Plan, avisos y sesiones recientes</summary>
+        <p className="muted small">El temporizador avisa en cada cambio de fase y registra la sesión al terminar.</p>
+        <RecentSessions />
         <h3>Airbike</h3>
         <ul className="list">
           <li><span className="grow">A · intervalos (miércoles)</span><span className="muted small">{mins('airbike-a')} min</span></li>
