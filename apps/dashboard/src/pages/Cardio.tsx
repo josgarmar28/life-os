@@ -39,6 +39,7 @@ function phaseTone(kind: Protocol['phases'][number]['kind']): 'hard' | 'easy' | 
   if (kind === 'suave' || kind === 'andar') return 'easy';
   return 'calm';
 }
+const PHASE_ICON = { calentar: 'flame', fuerte: 'zap', maximo: 'zap', suave: 'leaf', pausa: 'pause', enfriar: 'snowflake', andar: 'footprints', trotar: 'bike' } as const;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s % 60)).padStart(2, '0')}`;
 const num = (s: string) => { const t = s.trim().replace(',', '.'); if (!t) return null; const n = Number(t); return Number.isFinite(n) ? n : NaN; };
 
@@ -381,15 +382,16 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
       <main className={`cardio-run tone-${tone}`} aria-live="off">
         <p className="cardio-name">{protocol.name}</p>
         <section className="cardio-stage" aria-label="Fase actual">
+          <span className="cardio-ico" aria-hidden="true"><Icon name={paused ? 'pause' : PHASE_ICON[pos.phase.kind]} size={30} strokeWidth={2} /></span>
           <p className="cardio-kind">{paused ? 'En pausa' : pos.phase.label}</p>
           {pos.repeat && !paused ? <p className="cardio-rep">{pos.repeat.n} de {pos.repeat.of}</p> : null}
           <p className={`cardio-clock${soon ? ' soon' : ''}`} role="timer" aria-label={`Quedan ${mmss(pos.left)} de esta fase`}>{mmss(pos.left)}</p>
           <div className="cardio-bar" aria-hidden="true"><span style={{ width: `${phasePct}%` }} /></div>
-          {pos.phase.rpe && !paused ? <p className="cardio-rpe">Esfuerzo {pos.phase.rpe}</p> : null}
+          {pos.phase.rpe && !paused ? <p className="cardio-rpe"><span>Esfuerzo {pos.phase.rpe}</span></p> : null}
         </section>
         <section className="cardio-next" aria-label="Siguiente fase">
           {pos.next
-            ? <p>Siguiente: <strong>{pos.next.label}</strong> {mmss(pos.next.seconds)}{pos.next.rpe ? ` · esfuerzo ${pos.next.rpe}` : ''}</p>
+            ? <p className="cardio-next-line"><span className={`dot tone-${phaseTone(pos.next.kind)}`} aria-hidden="true" />Siguiente: <strong>{pos.next.label}</strong> <span className="nowrap">{mmss(pos.next.seconds)}{pos.next.rpe ? ` · esfuerzo ${pos.next.rpe}` : ''}</span></p>
             : <p><strong>Última fase</strong></p>}
           <div className="cardio-bar thin" aria-hidden="true"><span style={{ width: `${totalPct}%` }} /></div>
           <p className="cardio-total">Quedan {mmss(pos.totalLeft)} de {mmss(total)}</p>
