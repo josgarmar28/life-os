@@ -23,7 +23,7 @@ test('cuerpo: fichas con tendencia, cambios de la semana y cobertura', async ({ 
   await expect(page.getByRole('list', { name: 'Cambios de la semana' })).toContainText('Peso');
   await page.getByRole('radio', { name: '90 días' }).click();
   await expect(page.getByText('Últimos 90 días')).toBeVisible();
-  await expect(card(page, 'Cobertura de registros')).toContainText('10/90');
+  await expect(card(page, 'Cobertura de registros')).toContainText(/Peso\d{2}\/90/); // ≥10 días (otras pruebas también pesan)
   // Las áreas sin datos no ocupan fichas vacías.
   await expect(page.getByRole('heading', { name: 'Áreas sin datos todavía' })).toBeVisible();
 });
