@@ -9,6 +9,8 @@ import { Link } from '../router';
 import { explainError, rpc } from '../supabase';
 import { shortDate, usePlans, usePlansFor, useTripDay } from '../plans';
 import { SectionNav } from '../components/SectionNav';
+import { Icon, slotIconName } from '../components/Icon';
+import { Empty } from '../components/Empty';
 
 export function Schedule({ date: initial }: { date?: string }) {
   const s = useStructure();
@@ -36,7 +38,7 @@ export function Schedule({ date: initial }: { date?: string }) {
       <main>
         <SectionNav section="plan" />
         <header className="page-head"><h1>Horario</h1></header>
-        <p>Aún no hay horario. Impórtalo en <Link to="/ajustes">Ajustes → Planes</Link> o pídeselo a Claude.</p>
+        <Empty icon="calendar-days" title="Aún no hay horario."><p>Impórtalo en Ajustes › Planes o pídeselo a Claude.</p><Link to="/ajustes" className="btn">Ir a Ajustes</Link></Empty>
       </main>
     );
   }
@@ -47,9 +49,9 @@ export function Schedule({ date: initial }: { date?: string }) {
       <header className="page-head">
         <h1>Horario</h1>
         <div className="row gap week-nav">
-          <Link to={`/horario/${addDays(ws, -7)}`} className="btn small ghost" aria-label="Semana anterior">‹</Link>
+          <Link to={`/horario/${addDays(ws, -7)}`} className="btn small ghost" aria-label="Semana anterior"><Icon name="chevron-left" size={18} /></Link>
           <span className="grow center">{shortDate(ws, { day: 'numeric', month: 'short' })} – {shortDate(addDays(ws, 6), { day: 'numeric', month: 'short' })}</span>
-          <Link to={`/horario/${addDays(ws, 7)}`} className="btn small ghost" aria-label="Semana siguiente">›</Link>
+          <Link to={`/horario/${addDays(ws, 7)}`} className="btn small ghost" aria-label="Semana siguiente"><Icon name="chevron-right" size={18} /></Link>
         </div>
       </header>
       <nav className="day-chips sticky-days" aria-label="Día">
@@ -140,8 +142,9 @@ export function AgendaList({ items, current, date, meals, compact }: { items: Ag
       {items.map((it) => (
         <li key={it.id} className={it.id === current ? 'slot now' : 'slot'} aria-current={it.id === current ? 'step' : undefined}>
           <span className="slot-time">{it.start}{it.end ? <small>{it.end}</small> : null}</span>
+          <span className="slot-ico" aria-hidden="true"><Icon name={slotIconName(it)} size={18} /></span>
           <div className="slot-body">
-            <div className="slot-title">{it.icon ? <span aria-hidden="true">{it.icon} </span> : null}{it.title}{it.id === current ? <span className="tag new">Ahora</span> : null}</div>
+            <div className="slot-title">{it.title}{it.id === current ? <span className="tag new">Ahora</span> : null}</div>
             {it.detail && !compact ? <p className="muted small">{it.detail}</p> : null}
             <SlotExtra it={it} date={date} meals={meals} compact={compact} />
           </div>

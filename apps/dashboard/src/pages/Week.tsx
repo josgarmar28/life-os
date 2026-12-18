@@ -6,6 +6,7 @@ import { summarizeWeek, weekRange, type WeekIndicator } from '@shared/week.ts';
 import { loadEntries, useAsync, useStructure } from '../data';
 import { Skeleton } from '../components/Skeleton';
 import { Link } from '../router';
+import { Glyph, Icon } from '../components/Icon';
 import { SectionNav } from '../components/SectionNav';
 
 const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -22,7 +23,7 @@ function delta(ind: WeekIndicator) {
   const d = ind.delta;
   const shown = ind.field.type === 'duration' ? `${Math.round(d)} min` : formatNumber(Math.abs(d), 1);
   if (Math.abs(d) < 1e-9) return <span className="muted small">= semana anterior</span>;
-  return <span className="muted small">{d > 0 ? '▲' : '▼'} {ind.field.type === 'duration' ? shown.replace('-', '') : shown} vs. anterior</span>;
+  return <span className="muted small">{d > 0 ? <Icon name="arrow-up-right" size={13} strokeWidth={2.4} /> : <Icon name="arrow-down-right" size={13} strokeWidth={2.4} />} {ind.field.type === 'duration' ? shown.replace('-', '') : shown} vs. anterior</span>;
 }
 
 const hasData = (ind: { days: (number | null)[] }) => ind.days.some((v) => v !== null);
@@ -44,9 +45,9 @@ export function Week({ date }: { date?: string }) {
       <header className="page-head">
         <h1>Semana</h1>
         <div className="row gap week-nav">
-          <Link to={`/semana/${addDays(start, -7)}`} className="btn small ghost" aria-label="Semana anterior">‹</Link>
+          <Link to={`/semana/${addDays(start, -7)}`} className="btn small ghost" aria-label="Semana anterior"><Icon name="chevron-left" size={18} /></Link>
           <span className="grow center">{longDate(start, { day: 'numeric', month: 'short' })} – {longDate(end, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-          {!isCurrent ? <Link to={`/semana/${addDays(start, 7)}`} className="btn small ghost" aria-label="Semana siguiente">›</Link> : <span className="btn small ghost disabled" aria-hidden="true">›</span>}
+          {!isCurrent ? <Link to={`/semana/${addDays(start, 7)}`} className="btn small ghost" aria-label="Semana siguiente"><Icon name="chevron-right" size={18} /></Link> : <span className="btn small ghost disabled" aria-hidden="true"><Icon name="chevron-right" size={18} /></span>}
         </div>
       </header>
       {entries.error ? <p className="error">{entries.error}</p> : null}
@@ -64,7 +65,7 @@ export function Week({ date }: { date?: string }) {
                 {w.indicators.filter(hasData).map((ind) => (
                   <div key={ind.field.id} className="wblock" role="rowgroup">
                     <div className="wlabel">
-                      <span>{ind.area.icon} {ind.field.label}{ind.field.unit && ind.field.type !== 'duration' ? ` (${ind.field.unit})` : ''}</span>
+                      <span className="wlabel-name"><Glyph value={ind.area.icon} slug={ind.area.slug} />{ind.field.label}{ind.field.unit && ind.field.type !== 'duration' ? ` (${ind.field.unit})` : ''}</span>
                       <span className="muted small">{ind.avg !== null ? `media ${cell(ind, ind.avg)}` : 'sin datos'}</span>
                     </div>
                     <div className="wrow" role="row">
@@ -87,7 +88,7 @@ export function Week({ date }: { date?: string }) {
             <ul className="list week-forms">
               {w.forms.map((f) => (
                 <li key={f.form.id}>
-                  <span className="grow">{f.area.icon} {f.form.name}</span>
+                  <span className="grow li-icon"><Glyph value={f.area.icon} slug={f.area.slug} />{f.form.name}</span>
                   {f.form.cadence === 'daily' ? (
                     <span className="dots" role="img" aria-label={`${f.days.length} de ${f.expected} días`}>
                       {w.dates.map((d, i) => <span key={d} className={f.days.includes(d) ? 'dot ok' : i < w.elapsed ? 'dot todo' : 'dot'} />)}

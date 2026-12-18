@@ -9,6 +9,8 @@ import {
 } from '@shared/trip.ts';
 import { useStructure } from '../data';
 import { Link, navigate } from '../router';
+import { Icon } from '../components/Icon';
+import { Empty } from '../components/Empty';
 import { explainError, rpc } from '../supabase';
 import { shortDate, usePlans } from '../plans';
 import { PackCard } from './TripPack';
@@ -43,14 +45,14 @@ export function TripList() {
       <SectionNav section="plan" />
       <header className="page-head"><h1>Viaje</h1><p className="muted">Prepara de una vez entreno, agenda, comida, compra y sueño.</p></header>
       <div className="stack">
-        <Link to="/viaje/nuevo" className="btn primary wide">✈️ Me voy a España</Link>
+        <Link to="/viaje/nuevo" className="btn primary wide"><Icon name="plane" size={18} />Me voy a España</Link>
         <Link to="/viaje/nuevo?tipo=visita" className="btn wide">Viene ella</Link>
       </div>
       {next.length ? <h2 className="cap">Próximos</h2> : null}
       {next.map((t) => <TripCard key={t.id} t={t} today={today} />)}
       {past.length ? <h2 className="cap">Anteriores</h2> : null}
       {past.map((t) => <TripCard key={t.id} t={t} today={today} />)}
-      {!live.length ? <p className="muted">Aún no hay viajes.</p> : null}
+      {!live.length ? <Empty icon="luggage" title="Aún no hay viajes."><p>Cuando prepares uno, entreno, agenda, comida y compra se ajustan de golpe.</p></Empty> : null}
     </main>
   );
 }
@@ -358,7 +360,7 @@ export function TripBanner() {
   return (
     <section className="card trip-banner" aria-label="Viaje">
       <div className="card-head">
-        <h2>{ongoing ? (t.kind === 'espana' ? '✈️ De viaje' : 'Visita') : `${KIND_NAME[t.kind]} ${days === 1 ? 'mañana' : `en ${days} días`}`}</h2>
+        <h2>{ongoing ? (t.kind === 'espana' ? 'De viaje' : 'Visita') : `${KIND_NAME[t.kind]} ${days === 1 ? 'mañana' : `en ${days} días`}`}</h2>
         <Link to={`/viaje/${t.id}`} className="small">Abrir</Link>
       </div>
       <p className="muted">{range(t)}{ongoing ? ` · vuelves el ${day(t.date_to)}` : ''}</p>

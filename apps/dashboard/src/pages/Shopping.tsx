@@ -7,6 +7,8 @@ import { boughtInStore, estimateStock, formatQty, menuAtFrom, shoppingList, stor
 import { weekStart } from '@shared/stats.ts';
 import { useStructure } from '../data';
 import { Link } from '../router';
+import { Icon } from '../components/Icon';
+import { Empty } from '../components/Empty';
 import { explainError, rpc } from '../supabase';
 import { fmtChf, fmtNum, shortDate, usePlans, usePlansFor, type OrderRow } from '../plans';
 import { SectionNav } from '../components/SectionNav';
@@ -31,7 +33,7 @@ export function Shopping({ tab }: { tab: Tab }) {
   );
 
   if (!meals && !p.loading) {
-    return <main><SectionNav section="plan" /><header className="page-head"><h1>Compra</h1></header><p>Aún no hay menú. Impórtalo en <Link to="/ajustes">Ajustes → Planes</Link> o pídeselo a Claude.</p></main>;
+    return <main><SectionNav section="plan" /><header className="page-head"><h1>Compra</h1></header><Empty icon="shopping-cart" title="Aún no hay menú."><p>Impórtalo en Ajustes › Planes o pídeselo a Claude.</p><Link to="/ajustes" className="btn">Ir a Ajustes</Link></Empty></main>;
   }
   return (
     <main>
@@ -146,7 +148,7 @@ function ListTab({ meals: todayMeals, today, preview }: { meals: MealsPlan; toda
     return (
       <li key={l.product.key} className={packs(l) > 0 ? (done ? 'in-cart' : '') : 'dim'}>
         <button type="button" className="cart-check" role="checkbox" aria-checked={done} aria-label={`${l.product.name} en el carrito`} onClick={() => toggleCart(l.product.key)}>
-          <span aria-hidden="true">{done ? '✓' : ''}</span>
+          <span aria-hidden="true">{done ? <Icon name="check" size={14} strokeWidth={3} /> : null}</span>
         </button>
         <span className="shop-name">{l.product.name}</span>
         <span className="shop-sub muted small">{boughtInStore(l.product) ? 'fresco: normalmente en tienda' : `${l.unknown ? 'sin contar · ' : ''}faltan ${formatQty(l.product, l.need)}`}</span>
@@ -411,7 +413,7 @@ function OrdersTab({ meals }: { meals: MealsPlan }) {
   const done = p.orders.filter((o) => o.status !== 'ordered').slice(0, 10);
   return (
     <>
-      {!open.length ? <p className="muted">No hay pedidos en camino. Cuando hagas uno, márcalo en la Lista con «He hecho el pedido».</p> : null}
+      {!open.length ? <Empty icon="package" title="No hay pedidos en camino."><p>Cuando hagas uno, márcalo en la Lista con «He hecho el pedido».</p></Empty> : null}
       {open.map((o) => <OpenOrder key={o.id} o={o} meals={meals} />)}
       {done.length ? (
         <section className="card">

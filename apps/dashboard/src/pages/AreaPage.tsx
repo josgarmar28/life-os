@@ -5,6 +5,7 @@ import { CADENCE_LABEL } from '@shared/model.ts';
 import { loadEntries, useAsync, useStructure } from '../data';
 import { Skeleton } from '../components/Skeleton';
 import { Link } from '../router';
+import { Glyph, Icon } from '../components/Icon';
 import { send } from '../outbox';
 import { explainError } from '../supabase';
 import { TrendChart } from '../components/TrendChart';
@@ -44,7 +45,7 @@ export function AreaPage({ slug }: { slug: string }) {
   return (
     <main>
       <header className="page-head">
-        <h1>{area.icon} {area.name}</h1>
+        <h1 className="h-icon"><span className="icon"><Glyph value={area.icon} slug={area.slug} /></span>{area.name}</h1>
         {area.description ? <p className="muted">{area.description}</p> : null}
         {area.status === 'archived' ? <p className="banner">Área archivada: no admite registros nuevos.</p> : null}
         <Link to={`/gestion/${area.slug}`} className="link">Editar área y cuestionarios</Link>
@@ -75,7 +76,7 @@ export function AreaPage({ slug }: { slug: string }) {
                       <summary>
                         <span className="entry-day">{dayLabel(e.local_date)}</span>
                         <span className="entry-sum">{entrySummary(fields, e)}</span>
-                        <span className="chev" aria-hidden="true">›</span>
+                        <span className="chev"><Icon name="chevron-right" /></span>
                       </summary>
                       <EntryDetail fields={fields} entry={e} timezone={s.timezone} />
                       <div className="entry-actions">

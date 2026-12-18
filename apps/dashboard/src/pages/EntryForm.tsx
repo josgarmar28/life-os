@@ -3,6 +3,7 @@ import type { Entry } from '@shared/model.ts';
 import { localDate } from '@shared/stats.ts';
 import { useStructure } from '../data';
 import { Link, navigate } from '../router';
+import { Icon } from '../components/Icon';
 import { api, explainError, rpc } from '../supabase';
 import { sendFull } from '../outbox';
 import { showToast } from '../toast';
@@ -125,7 +126,7 @@ export function EntryForm({ areaSlug, formSlug, entryId }: { areaSlug: string; f
         p_note: note,
         p_quality: estimated ? 'estimated' : 'manual',
         p_supersedes_id: prev?.id ?? null,
-      }, `${area!.icon} ${form!.name} ${date}`);
+      }, `${form!.name} ${date}`);
       const name = form!.name;
       if (result.status === 'queued') {
         showToast({ text: `${name}: guardado en el móvil; se enviará solo al volver la cobertura.`, ms: 8000 });
@@ -158,7 +159,7 @@ export function EntryForm({ areaSlug, formSlug, entryId }: { areaSlug: string; f
   return (
     <main>
       <header className="page-head">
-        <Link to={`/a/${area.slug}`} className="link">← {area.icon} {area.name}</Link>
+        <Link to={`/a/${area.slug}`} className="back-link"><Icon name="arrow-left" size={16} />{area.name}</Link>
         <h1>{form.name}</h1>
         {form.description ? <p className="muted">{form.description}</p> : null}
         {next && !prev ? <p className="banner small">Empezar el día: al guardar {next === '/' ? 'vuelves a Hoy' : 'pasas al siguiente registro'}.</p> : null}

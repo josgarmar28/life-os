@@ -8,6 +8,7 @@ import {
 } from '@shared/trip-pack.ts';
 import { categoryLabel } from '@shared/wardrobe.ts';
 import { Link } from '../router';
+import { Icon } from '../components/Icon';
 import { explainError, rpc } from '../supabase';
 import { usePlans } from '../plans';
 import { showToast } from '../toast';
@@ -83,7 +84,7 @@ export function PackCard({ t }: { t: TripRow }) {
         const inner = (
           <>
             <Thumb g={g} photo={w.photosBy.get(id)?.main} urls={urls} />
-            {onToggle ? <span className={on ? 'pick-mark on' : 'pick-mark'} aria-hidden="true">{on ? '✓' : ''}</span> : null}
+            {onToggle ? <span className={on ? 'pick-mark on' : 'pick-mark'} aria-hidden="true">{on ? <Icon name="check" size={14} strokeWidth={3} /> : null}</span> : null}
             <span className="wname">{g.name}</span>
             <span className="wmeta muted small">{categoryLabel(g.category)}{g.quantity > 1 ? ` · ${g.quantity} uds.` : ''}{label ? ` · ${label(id)}` : ''}</span>
           </>

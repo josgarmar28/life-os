@@ -7,6 +7,7 @@ import { loadEntries, useAsync, useStructure } from '../data';
 import { Skeleton } from '../components/Skeleton';
 import { SectionNav } from '../components/SectionNav';
 import { AreaChart, MiniBars } from '../components/BentoCharts';
+import { Glyph, Icon } from '../components/Icon';
 import { Link } from '../router';
 
 const RANGES: [number, string][] = [[7, '7 días'], [30, '30 días'], [90, '90 días']];
@@ -26,7 +27,7 @@ function MetricTile({ m, today, days, wide }: { m: Metric; today: string; days: 
       <span className="muted small">
         {avg7 !== null ? `media 7 d: ${formatStat(field, avg7)}${n7 < 4 ? ` (${n7} d)` : ''}` : 'sin datos esta semana'}
       </span>
-      {moved ? <span className={delta7! > 0 ? 'delta up' : 'delta down'}>{delta7! > 0 ? '▲' : '▼'} {formatDelta(field, delta7!)} vs. semana anterior</span> : null}
+      {moved ? <span className={delta7! > 0 ? 'delta up' : 'delta down'}><Icon name={delta7! > 0 ? 'arrow-up-right' : 'arrow-down-right'} size={14} strokeWidth={2.4} /> {formatDelta(field, delta7!)} vs. semana anterior</span> : null}
       <div className="metric-chart">
         {bars ? <MiniBars series={series} label={field.label} format={(v) => formatStat(field, v)} />
           : <AreaChart series={series} from={from} to={today} label={field.label} height={wide ? 72 : 52} />}
@@ -114,8 +115,8 @@ export function Body() {
         return (
           <section key={g.area.id} className="bento-group" aria-labelledby={`bg-${g.area.slug}`}>
             <div className="bento-head">
-              <h2 id={`bg-${g.area.slug}`}><span className="icon" aria-hidden="true">{g.area.icon}</span> {g.area.name}</h2>
-              <Link to={`/a/${g.area.slug}`} className="small">Historial ›</Link>
+              <h2 id={`bg-${g.area.slug}`}><span className="icon"><Glyph value={g.area.icon} slug={g.area.slug} /></span>{g.area.name}</h2>
+              <Link to={`/a/${g.area.slug}`} className="small more-link">Historial<Icon name="chevron-right" size={14} /></Link>
             </div>
             <ul className="bento">
               {shown.map((m, i) => <MetricTile key={m.sum.field.id} m={m} today={today} days={days} wide={i === 0} />)}
@@ -137,7 +138,7 @@ export function Body() {
           <h2 id="idle-h">Áreas sin datos todavía</h2>
           <div className="chips">
             {groups.filter((g) => !g.metrics.some((m) => m.sum.last) && !(g.area.slug === 'entreno' && weekSets !== null)).map((g) => (
-              <Link key={g.area.id} to={`/a/${g.area.slug}`} className="chip">{g.area.icon} {g.area.name}</Link>
+              <Link key={g.area.id} to={`/a/${g.area.slug}`} className="chip chip-icon"><Glyph value={g.area.icon} slug={g.area.slug} />{g.area.name}</Link>
             ))}
           </div>
         </section>
@@ -151,7 +152,7 @@ export function Body() {
             {coverage.map((c) => (
               <li key={c.form.id}>
                 <Link to={`/a/${c.area.slug}`} className="cov-row">
-                  <span className="cov-name">{c.area.icon} {c.form.name}</span>
+                  <span className="cov-name"><Glyph value={c.area.icon} slug={c.area.slug} />{c.form.name}</span>
                   <span className="cov-bar" role="img" aria-label={`${c.n} de ${days} días`}><span style={{ width: `${Math.min(100, (100 * c.n) / days)}%` }} /></span>
                   <span className="muted small cov-n">{c.n}/{days}</span>
                 </Link>

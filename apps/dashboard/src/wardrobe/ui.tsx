@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { colorHex, colorLabel, type Garment, type GarmentPhoto } from '@shared/wardrobe.ts';
 import { Link } from '../router';
+import { Icon } from '../components/Icon';
 
 export function Pick<T extends string | number>({ options, value, onChange, multi, label, max }: {
   options: { key: T; label: string; swatch?: string }[];
@@ -53,7 +54,7 @@ export function Thumb({ g, photo, urls, full }: { g: Pick<Garment, 'name' | 'col
 export function WardrobeHead({ title, sub, children, back }: { title: string; sub?: ReactNode; children?: ReactNode; back?: { to: string; label: string } }) {
   return (
     <header className="page-head">
-      {back ? <Link to={back.to} className="muted small">← {back.label}</Link> : null}
+      {back ? <Link to={back.to} className="back-link"><Icon name="arrow-left" size={16} />{back.label}</Link> : null}
       <h1>{title}</h1>
       {sub ? <p className="muted small">{sub}</p> : null}
       {children}

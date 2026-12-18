@@ -4,8 +4,24 @@ import type { Area, Cadence, Column, Field, FieldType, Form } from '@shared/mode
 import { CADENCES, CADENCE_LABEL, FIELD_TYPES, TYPE_LABEL } from '@shared/model.ts';
 import { useStructure } from '../data';
 import { Link, navigate } from '../router';
+import { Glyph, Icon } from '../components/Icon';
 import { explainError, rpc } from '../supabase';
 import { optionsToText, parseOptions, slugify } from '../values';
+
+const PICKS: [string, string][] = [['🌙', 'Luna'], ['🏋', 'Pesas'], ['📏', 'Regla'], ['🥗', 'Ensalada'], ['🗓', 'Calendario'], ['🚀', 'Cohete'], ['💶', 'Dinero'], ['💈', 'Tijeras'], ['💼', 'Maletín'],
+  ['📚', 'Libro'], ['🧠', 'Mente'], ['❤', 'Corazón'], ['💊', 'Pastilla'], ['🏠', 'Casa'], ['🛒', 'Carrito'], ['✈', 'Avión'], ['🎯', 'Diana'], ['⚡', 'Rayo']];
+
+/** Símbolos sugeridos (se guardan como emoji, la app los dibuja como icono). El campo de texto sigue admitiendo cualquier otro. */
+function IconPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const clean = value.replace(/\uFE0F/g, '');
+  return (
+    <div className="icon-picks" role="group" aria-label="Símbolos">
+      {PICKS.map(([e, name]) => (
+        <button key={e} type="button" className={clean === e ? 'pick on' : 'pick'} aria-pressed={clean === e} aria-label={name} title={name} onClick={() => onChange(e)}><Glyph value={e} /></button>
+      ))}
+    </div>
+  );
+}
 
 function useAction() {
   const s = useStructure();
@@ -39,6 +55,7 @@ export function ManageList() {
       <header className="page-head"><h1>Gestionar áreas</h1><p className="muted">Crear, cambiar o archivar áreas y sus cuestionarios.</p></header>
       <section className="card">
         <h2>Nueva área</h2>
+        <IconPicker value={icon} onChange={setIcon} />
         <form className="inline-form" onSubmit={(e) => {
           e.preventDefault();
           const slug = slugify(name);
@@ -53,12 +70,12 @@ export function ManageList() {
       </section>
       <section className="card">
         <h2>Activas</h2>
-        <ul className="list">{active.map((a) => <li key={a.id}><Link to={`/gestion/${a.slug}`}>{a.icon} {a.name}</Link></li>)}</ul>
+        <ul className="list">{active.map((a) => <li key={a.id}><Link to={`/gestion/${a.slug}`} className="li-icon"><Glyph value={a.icon} slug={a.slug} />{a.name}</Link></li>)}</ul>
       </section>
       {archived.length ? (
         <section className="card">
           <h2>Archivadas</h2>
-          <ul className="list">{archived.map((a) => <li key={a.id}><Link to={`/gestion/${a.slug}`}>{a.icon} {a.name}</Link></li>)}</ul>
+          <ul className="list">{archived.map((a) => <li key={a.id}><Link to={`/gestion/${a.slug}`} className="li-icon"><Glyph value={a.icon} slug={a.slug} />{a.name}</Link></li>)}</ul>
         </section>
       ) : null}
     </main>
@@ -73,8 +90,8 @@ export function ManageArea({ slug }: { slug: string }) {
   return (
     <main>
       <header className="page-head">
-        <Link to="/gestion" className="link">← Gestionar áreas</Link>
-        <h1>{area.icon} {area.name}</h1>
+        <Link to="/gestion" className="back-link"><Icon name="arrow-left" size={16} />Gestionar áreas</Link>
+        <h1 className="h-icon"><span className="icon"><Glyph value={area.icon} slug={area.slug} /></span>{area.name}</h1>
       </header>
       <AreaEditor area={area} />
       {forms.map((f) => <FormEditor key={f.id} area={area} form={f} />)}
@@ -95,6 +112,7 @@ function AreaEditor({ area }: { area: Area }) {
         void act.run(() => rpc('save_area', { p_id: area.id, p_slug: v.slug, p_name: v.name, p_description: v.description, p_icon: v.icon, p_sort_order: Number(v.sort) || 100 }),
           () => { if (v.slug !== area.slug) navigate(`/gestion/${v.slug}`, true); });
       }}>
+        <IconPicker value={v.icon} onChange={(icon) => setV({ ...v, icon })} />
         <div className="row gap">
           <label className="narrow">Icono<input className="icon-input" value={v.icon} maxLength={8} onChange={(e) => setV({ ...v, icon: e.target.value })} /></label>
           <label className="grow">Nombre<input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} required /></label>
