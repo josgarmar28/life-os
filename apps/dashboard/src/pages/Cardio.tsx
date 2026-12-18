@@ -13,6 +13,7 @@ import {
 import { buildCueWav, changeCue, cuesFor, END_CUE } from '@shared/cues.ts';
 import { loadEntries, useStructure } from '../data';
 import { Link } from '../router';
+import { Icon } from '../components/Icon';
 import { explainError } from '../supabase';
 import { send } from '../outbox';
 import { shortDate } from '../plans';
@@ -344,15 +345,24 @@ export function Cardio({ date, mode }: { date: string; mode: Mode }) {
           </section>
         )}
         <section className="card">
-          <h2>{protocol.name}</h2>
-          <p className="muted small">{Math.round(totalSeconds(protocol) / 60)} min en total{mode === 'carrera' ? ` · ${trotMinutes(protocol)} min de trote. Ritmo conversacional: si no puedes hablar, más lento o andar. Esfuerzo ≤4.` : ''}</p>
-          <ol className="plan-list">
+          <div className="proto-head">
+            <h2 className="grow">{protocol.name}</h2>
+            <span className="proto-time"><Icon name="timer" size={14} />{Math.round(totalSeconds(protocol) / 60)} min en total</span>
+          </div>
+          {mode === 'carrera' ? <p className="muted small">{trotMinutes(protocol)} min de trote. Ritmo conversacional (si no puedes hablar, más lento o andar), esfuerzo ≤4.</p> : null}
+          <ol className="plan-list numbered">
             {summarize(protocol.phases).map((x, i) => <li key={i}><span className="grow">{x.text}</span><span className="muted small">{x.rpe ? `RPE ${x.rpe}` : ''}</span></li>)}
           </ol>
-          <p className="banner small"><strong>Antes de empezar, inicia la actividad en Zepp</strong> ({mode === 'airbike' ? 'ciclismo en sala' : 'carrera'}) y luego pulsa Empezar. Sin la actividad, la pulsera mide el pulso 1 vez por minuto; con ella, casi 1 por segundo. La hora de la sesión la toma esta app.</p>
-          <button className="btn primary wide" onClick={() => begin()}>Empezar</button>
-          {mode === 'carrera' ? <button className="btn ghost wide" onClick={() => begin(true)}>Hoy no la hago</button> : null}
-          <p className="muted small">Durante la sesión la pantalla se queda encendida y cambia de color según la fase (rojo esfuerzo, verde suave, azul calentar o enfriar). Los avisos son pitidos mezclados con tu música: cuenta atrás de 3 pitidos cortos antes de cada cambio; luego 3 agudos si toca un tramo duro o trote, 2 graves si toca suave o andar, y 4 graves al terminar. Con el iPhone en silencio no suenan (sube el interruptor lateral) y con el móvil bloqueado tampoco; el reloj sigue. Abajo puedes probar otros modos de sonido.</p>
+          <p className="banner small"><strong>Antes de empezar, inicia la actividad en Zepp</strong> ({mode === 'airbike' ? 'ciclismo en sala' : 'carrera'}) y luego pulsa Empezar.</p>
+          <div className="stack sticky-cta">
+            <button className="btn primary wide big" onClick={() => begin()}>Empezar</button>
+            {mode === 'carrera' ? <button className="btn ghost wide" onClick={() => begin(true)}>Hoy no la hago</button> : null}
+          </div>
+          <details className="more">
+            <summary>Cómo funcionan la pantalla y los avisos</summary>
+            <p className="muted small">Sin la actividad en Zepp, la pulsera mide el pulso 1 vez por minuto; con ella, casi 1 por segundo. La hora de la sesión la toma esta app.</p>
+            <p className="muted small">Durante la sesión la pantalla se queda encendida y cambia de color según la fase (rojo esfuerzo, verde suave, azul calentar o enfriar). Los avisos son pitidos mezclados con tu música: cuenta atrás de 3 pitidos cortos antes de cada cambio; luego 3 agudos si toca un tramo duro o trote, 2 graves si toca suave o andar, y 4 graves al terminar. Con el iPhone en silencio no suenan (sube el interruptor lateral) y con el móvil bloqueado tampoco; el reloj sigue. Abajo puedes probar otros modos de sonido.</p>
+          </details>
         </section>
         <AudioTest />
       </main>
@@ -481,8 +491,8 @@ function AudioTest() {
     verdict = 'Pitidos programados con el reloj de audio. Si no los oíste: sube el volumen y el interruptor lateral de silencio (con el iPhone en silencio, Web Audio no suena).';
   }
   return (
-    <section className="card">
-      <h2>Prueba de avisos (1 min)</h2>
+    <details className="card audio-test">
+      <summary>Prueba de avisos (1 min)</summary>
       <p className="muted small">No guarda nada. Pon tu música, elige el modo y pulsa; la pantalla debe quedarse encendida. Suenan 2 pitidos al empezar, cuenta atrás y cambios cada 20 s. El modo elegido es el que usará el temporizador.</p>
       <div className="chips" role="radiogroup" aria-label="Modo de avisos">
         {CUE_MODES.map((m) => (
@@ -498,11 +508,25 @@ function AudioTest() {
           <button className="link" onClick={() => { stop(); setStarted(false); }}>Parar la prueba</button>
         </>
       ) : null}
-    </section>
+    </details>
   );
 }
 
 /** Resume el protocolo en líneas legibles («8 × 40 s fuerte + 20 s suave»). */
+/** Atajo de toque para una escala numérica: pone el valor en el campo de arriba (que se sigue pudiendo escribir). */
+function Scale({ from, to, value, onPick, warnFrom }: { from: number; to: number; value: string; onPick: (v: string) => void; warnFrom?: number }) {
+  const cur = value.trim() === '' ? null : Number(value.replace(',', '.'));
+  return (
+    <div className="scale" role="group" aria-label="Elegir con un toque">
+      {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((n) => (
+        <button key={n} type="button" aria-pressed={cur === n}
+          className={`scale-btn${cur === n ? ' on' : ''}${warnFrom !== undefined && n >= warnFrom ? ' warn' : ''}`}
+          onClick={() => onPick(cur === n ? '' : String(n))}>{n}</button>
+      ))}
+    </div>
+  );
+}
+
 function summarize(phases: Phase[]) {
   const out: { text: string; rpe?: string }[] = [];
   const t = (sec: number) => (sec % 60 === 0 ? `${sec / 60} min` : `${sec} s`);
@@ -591,17 +615,23 @@ function Closing({ mode, date, saved, protocolId, formId, activeKeys, today, onD
   return (
     <main>
       <header className="page-head"><h1>{skipped ? 'Hoy no la hago' : complete ? '¡Terminado!' : 'Terminado antes'}</h1><p className="muted">{protocol.name}{!skipped ? ` · ${minutes} min` : ''}</p></header>
-      <section className="card">
+      <section className="card closing-form">
         {mode === 'carrera' && !saved.skipped ? (
-          <label className="check"><input type="checkbox" checked={skipped} onChange={(e) => setSkipped(e.target.checked)} /> No la hice (saltada)</label>
+          <label className="check toggle-row"><input type="checkbox" checked={skipped} onChange={(e) => setSkipped(e.target.checked)} /> <span>No la hice (saltada)</span></label>
         ) : null}
         {!skipped ? (
           <>
-            {mode === 'airbike' ? <label>Minutos<input inputMode="decimal" value={mins} onChange={(e) => setMins(e.target.value)} /></label> : null}
-            <label>{mode === 'carrera' ? 'Esfuerzo (0-10; objetivo ≤4)' : 'Esfuerzo medio (RPE 1-10)'}<input inputMode="decimal" value={rpe} onChange={(e) => setRpe(e.target.value)} /></label>
+            {mode === 'airbike' ? <label className="field-line">Minutos<input inputMode="decimal" value={mins} onChange={(e) => setMins(e.target.value)} /></label> : null}
+            <div className="field-line">
+              <label>{mode === 'carrera' ? 'Esfuerzo (0-10; objetivo ≤4)' : 'Esfuerzo medio (RPE 1-10)'}<input inputMode="decimal" value={rpe} onChange={(e) => setRpe(e.target.value)} /></label>
+              <Scale from={mode === 'carrera' ? 0 : 1} to={10} value={rpe} onPick={setRpe} />
+            </div>
             {mode === 'carrera' ? (
               <>
-                <label>Molestia (0 = ninguna; 3-4 ámbar; 5 o más rojo)<input inputMode="numeric" value={pain} onChange={(e) => setPain(e.target.value)} /></label>
+                <div className="field-line">
+                  <label>Molestia (0 = ninguna; 3-4 ámbar; 5 o más rojo)<input inputMode="numeric" value={pain} onChange={(e) => setPain(e.target.value)} /></label>
+                  <Scale from={0} to={10} value={pain} onPick={setPain} warnFrom={3} />
+                </div>
                 {num(pain) ? (
                   <div className="chips" role="group" aria-label="Zona de la molestia">
                     {ZONES.map(([k, label]) => (
@@ -610,13 +640,13 @@ function Closing({ mode, date, saved, protocolId, formId, activeKeys, today, onD
                     ))}
                   </div>
                 ) : null}
-                <label>Distancia (km, si el reloj la da)<input inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} /></label>
+                <label className="field-line">Distancia (km, si el reloj la da)<input inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} /></label>
               </>
             ) : null}
-            <label>FC media (lpm, de Zepp; opcional)<input inputMode="numeric" value={hr} onChange={(e) => setHr(e.target.value)} /></label>
+            <label className="field-line">FC media (lpm, de Zepp; opcional)<input inputMode="numeric" value={hr} onChange={(e) => setHr(e.target.value)} /></label>
           </>
         ) : null}
-        <label>{skipped ? 'Por qué la saltaste (opcional)' : 'Notas'}<textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+        <label className="field-line">{skipped ? 'Por qué la saltaste (opcional)' : 'Notas'}<textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
       </section>
       {errors.length ? <ul className="error">{errors.map((e) => <li key={e}>{e}</li>)}</ul> : null}
       <div className="stack">
