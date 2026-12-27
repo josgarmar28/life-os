@@ -54,7 +54,7 @@ export function Review({ date }: { date?: string }) {
       {!review ? (entries.loading ? <><Skeleton rows={5} /><Skeleton rows={3} /></> : null) : (
         <>
           {!review.has_data ? (
-            <section className="card"><p>Todavía no hay registros en estas dos semanas. Los números aparecerán cuando empieces a registrar en el dashboard (enero).</p></section>
+            <section className="card"><p>Todavía no hay registros en estas dos semanas. Los números aparecerán cuando empieces a registrar en el dashboard.</p></section>
           ) : null}
 
           {review.atypical.length ? (

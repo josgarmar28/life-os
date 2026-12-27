@@ -9,9 +9,9 @@ Zepp escribe en Apple Health (ya lo tienes activado). Un Atajo del iPhone lee de
 1. Lanza el workflow `deploy` (es tu aprobación). Despliega la migración y la función.
 2. En el dashboard: Ajustes › Puente con Salud › **Crear token**. Cópialo en ese momento: no se vuelve a mostrar. Para anularlo: Revocar.
 3. Prueba con un Atajo mínimo. Acciones, en este orden:
-   - **Obtener contenido de URL**: URL = la dirección que enseña esa tarjeta; Método = POST; Cabeceras: `Authorization` = `Bearer ` seguido del token, y `Content-Type` = `application/json`; Cuerpo de la solicitud = JSON con un campo `observations` (lista) que contenga un diccionario con `metric` = `resting_hr`, `value` = `52` (número) y `at` = una fecha ISO con zona **anterior al 4-ene-2027**, p. ej. `2026-12-08T06:00:00+01:00`. Es la prueba sin datos: la respuesta debe traer `rejected_before_db` con el motivo «anterior al 4-ene-2027» y no se guarda nada. Así se comprueba la dirección y el token sin ensuciar la base de datos.
+   - **Obtener contenido de URL**: URL = la dirección que enseña esa tarjeta; Método = POST; Cabeceras: `Authorization` = `Bearer ` seguido del token, y `Content-Type` = `application/json`; Cuerpo de la solicitud = JSON con un campo `observations` (lista) que contenga un diccionario con `metric` = `resting_hr`, `value` = `52` (número) y `at` = una fecha ISO con zona **anterior al 28-dic-2026**, p. ej. `2026-12-08T06:00:00+01:00`. Es la prueba sin datos: la respuesta debe traer `rejected_before_db` con el motivo «anterior al 28-dic-2026» y no se guarda nada. Así se comprueba la dirección y el token sin ensuciar la base de datos.
    - **Mostrar resultado**.
-   Respuesta correcta: `counts.new` = 0 y un elemento en `rejected_before_db`. 401 = token mal copiado o revocado. Desde el 4-ene, la misma acción con una fecha de ese día o posterior sí guarda (`counts.new` = 1; repetirla da `unchanged` = 1).
+   Respuesta correcta: `counts.new` = 0 y un elemento en `rejected_before_db`. 401 = token mal copiado o revocado. Desde el 28-dic, la misma acción con una fecha de ese día o posterior sí guarda (`counts.new` = 1; repetirla da `unchanged` = 1).
 
 ## Atajo diario (una petición por muestra: lo más sencillo y robusto)
 Cada muestra se envía en su propia petición, así no hace falta construir listas en Atajos. Son ≈10 al día.
@@ -22,7 +22,7 @@ Cada muestra se envía en su propia petición, así no hace falta construir list
 
 ## Pulso de las sesiones de cardio (Atajo «Pulso sesiones»)
 Para unir el pulso de Salud con cada sesión de airbike o carrera. Salud da el pulso casi segundo a segundo durante el ejercicio (≈1 lectura/s; verificado por martagon: ≈18.900 lecturas en un día con entreno) y una por minuto el resto del día. **No se envía el día entero:** solo las franjas de las sesiones que LIFE OS anotó con el temporizador. Los entrenos de Zepp no se pueden leer desde Atajos (la categoría «Entraînements» no existe).
-1. **Obtenir le contenu de l'URL** (POST, mismas cabeceras) con cuerpo JSON `want` = `pending_sessions`. Responde `{"sessions":[{"id","kind","protocol","start","end"}]}` con inicio y fin en ISO 8601 UTC («…Z»). Solo salen sesiones ya terminadas, de los últimos 14 días, desde el 4-ene-2027 y sin pulso aún. Si no hay ninguna, `sessions` está vacío.
+1. **Obtenir le contenu de l'URL** (POST, mismas cabeceras) con cuerpo JSON `want` = `pending_sessions`. Responde `{"sessions":[{"id","kind","protocol","start","end"}]}` con inicio y fin en ISO 8601 UTC («…Z»). Solo salen sesiones ya terminadas, de los últimos 14 días, desde el 28-dic-2026 y sin pulso aún. Si no hay ninguna, `sessions` está vacío.
 2. **Obtenir la valeur du dictionnaire** `sessions` y **Répéter avec chaque élément**. Dentro:
    - **Obtenir la date à partir de l'entrée** con `start` y con `end` (dos fechas).
    - **Trouver des échantillons Santé**: Type = **Fréquence cardiaque**, Date de début **est entre** (start) y (end) (se eligen las variables, igual que con Date ajustée).
@@ -35,7 +35,7 @@ Para unir el pulso de Salud con cada sesión de airbike o carrera. Salud da el p
 Atajos › Automatización › Hora del día › Cada día (p. ej. 06:30) › «Ejecutar inmediatamente». [?] **Salud suele estar protegida con el móvil bloqueado**: si a esa hora el iPhone está bloqueado, el Atajo puede no leer nada. Alternativa: lanzar el Atajo al abrir el dashboard, o a una hora en que lo uses. Si no es fiable tras dos semanas, se prueba Health Auto Export (de pago) con la misma función.
 
 ## Desde cuándo se guarda
-Decisión de martagon (15-dic): todo LIFE OS empieza el **4-ene-2027** y el puente no guarda nada anterior. La función rechaza con el motivo «anterior al 4-ene-2027» cualquier medida, noche (cuenta el día en que termina) o entreno (cuenta el día en que empieza) previos; nada de eso llega a la base de datos. No hay importación de histórico. Cambiar el corte requiere un PR (`INGEST_FROM` en `supabase/functions/_shared/ingest-health.ts`).
+Decisión de martagon (15-dic, adelantada el 27-dic): el registro empieza el **28-dic-2026** y el puente no guarda nada anterior. La función rechaza con el motivo «anterior al 28-dic-2026» cualquier medida, noche (cuenta el día en que termina) o entreno (cuenta el día en que empieza) previos; nada de eso llega a la base de datos. No hay importación de histórico. Cambiar el corte requiere un PR (`INGEST_FROM` en `supabase/functions/_shared/ingest-health.ts`).
 
 ## Qué se guarda y cómo se corrige
 Calidad `measured`, fuente `apple_health_zepp`. Los datos originales quedan en `raw.event`. Si Salud cambia un valor, se añade una versión nueva que sustituye a la anterior; no se sobrescribe nada. Los elementos rechazados quedan en `ops.dead_letter` (sin tocar el resto del envío) y salen en la respuesta con el motivo.
