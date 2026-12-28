@@ -52,6 +52,18 @@ describe('resumen semanal', () => {
     expect(w.indicators[1].delta).toBeNull();
   });
 
+  it('antes del 4-ene no falta nada: la semana del 28-dic no espera registros', () => {
+    const w = summarizeWeek(areas, forms, fields, entries, '2026-12-30', '2026-12-30', '2027-01-04');
+    expect(w.elapsed).toBe(3);
+    expect(w.from).toBe('2027-01-04');
+    expect(w.forms[0].expected).toBe(0);
+    expect(w.forms[1].expected).toBe(0);
+    const first = summarizeWeek(areas, forms, fields, entries, '2027-01-06', '2027-01-06', '2027-01-04');
+    expect(summarizeWeek(areas, forms, fields, entries, '2026-12-30', '2026-12-30').forms[0].expected).toBe(3); // sin fecha de arranque
+    expect(first.from).toBe('2027-01-04');
+    expect(first.forms[0].expected).toBe(3);
+  });
+
   it('semana pasada completa y semana futura sin días transcurridos', () => {
     expect(summarizeWeek(areas, forms, fields, entries, '2027-01-04', '2027-01-14').elapsed).toBe(7);
     const future = summarizeWeek(areas, forms, fields, entries, '2027-01-18', '2027-01-14');

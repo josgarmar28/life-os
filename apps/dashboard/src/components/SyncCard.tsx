@@ -79,10 +79,10 @@ export function SyncCard() {
     <details className="card sync-card" aria-labelledby="sync-h">
       <summary className="sync-sum">
         <span className="grow"><h2 id="sync-h">Sincronizar con Salud</h2></span>
-        {missing ? <span className="tag new">{missing} {missing === 1 ? 'pendiente' : 'pendientes'}</span> : <span className="tag">al día</span>}
+        {beforeStart ? <span className="tag">desde el 4-ene</span> : missing ? <span className="tag new">{missing} {missing === 1 ? 'pendiente' : 'pendientes'}</span> : <span className="tag">al día</span>}
         <span className="chev"><Icon name="chevron-right" /></span>
       </summary>
-      {beforeStart ? <p className="banner small">Hasta el 28 de diciembre el servidor descarta todo lo que llega: puedes probar los botones, pero no se guardará nada.</p> : null}
+      {beforeStart ? <p className="banner small">Hasta el 4 de enero el servidor descarta todo lo que llega: puedes probar los botones, pero no se guardará nada.</p> : null}
       <p className="muted small">Abre Zepp un momento para que sincronice con Salud y, con el móvil desbloqueado, pulsa lo que falte; se abre Atajos y, al volver aquí, se marca solo cuando llegan los datos.</p>
       <ul className="todo">
         {rows.map((r) => (

@@ -91,6 +91,9 @@ SQL
 echo "== Migraciones de LIFE OS y áreas iniciales"
 for f in $(ls "$ROOT"/supabase/migrations/*.sql | sort); do psql_run -o /dev/null -f "$f"; done
 psql_run -o /dev/null -f "$ROOT/supabase/seed/areas-iniciales.sql"
+# Las pruebas usan fechas de octubre de 2026 y de enero: sin fecha de arranque del registro, para que
+# Hoy y la semana marquen lo pendiente como de costumbre (el corte se prueba en tests/week.test.ts).
+psql_run -c "delete from core.setting where key = 'tracking_from'"
 
 ANON="$(node "$ROOT/scripts/e2e/jwt.mjs" "$SECRET" anon)"
 SERVICE="$(node "$ROOT/scripts/e2e/jwt.mjs" "$SECRET" service_role)"

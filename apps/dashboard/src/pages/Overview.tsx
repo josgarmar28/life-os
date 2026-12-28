@@ -6,6 +6,7 @@ import { Skeleton } from '../components/Skeleton';
 import { Link } from '../router';
 import { Sparkline } from '../components/Sparkline';
 import { NowCard } from './Schedule';
+import { shortDate } from '../plans';
 import { TripBanner } from './Trip';
 import { SyncCard } from '../components/SyncCard';
 import { Ring } from '../components/Ring';
@@ -33,7 +34,10 @@ const MORNING: [string, string][] = [['cuerpo', 'peso'], ['sueno', 'manana']];
 export function Overview() {
   const { s, today, areas, forms, entries, summaries } = useSummaries();
   const pending = forms.filter((f) => summaries.get(f.id)?.status.done === false);
-  const dueNow = pending.filter((f) => dueToday(f.cadence, summaries.get(f.id)!.status, today));
+  // Antes de que empiece el registro (ajuste tracking_from) no falta nada: se puede registrar, pero nada sale como pendiente.
+  const beforeStart = s.trackingFrom !== null && today < s.trackingFrom;
+  const startLabel = s.trackingFrom ? shortDate(s.trackingFrom, { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+  const dueNow = beforeStart ? [] : pending.filter((f) => dueToday(f.cadence, summaries.get(f.id)!.status, today));
   const later = pending.filter((f) => !dueNow.includes(f));
   const dateLabel = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: s.timezone }).format(new Date());
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: s.timezone }).format(new Date()));
@@ -84,6 +88,7 @@ export function Overview() {
   };
 
   const headline = !entries.data ? dateLabel
+    : beforeStart ? `El registro empieza el ${startLabel}: hasta entonces no te falta nada.`
     : dueNow.length ? `${dueNow.length === 1 ? 'Te falta 1 registro' : `Te faltan ${dueNow.length} registros`} para cerrar el día.`
       : 'Todo registrado. Buen día.';
 
@@ -129,10 +134,10 @@ export function Overview() {
         </section>
       ) : entries.data ? (
         <section className="card">
-          <p className="ok-line">Todo lo previsto está registrado.</p>
+          <p className="ok-line">{beforeStart ? `Nada pendiente hasta el ${startLabel}.` : 'Todo lo previsto está registrado.'}</p>
           {later.length ? (
             <details className="later">
-              <summary className="muted small">Más adelante esta semana o este mes ({later.length})</summary>
+              <summary className="muted small">{beforeStart ? `Registrar algo ya, si quieres (${later.length})` : `Más adelante esta semana o este mes (${later.length})`}</summary>
               <ul className="todo">{later.map(item)}</ul>
             </details>
           ) : null}
