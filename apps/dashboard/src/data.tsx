@@ -11,6 +11,8 @@ export interface Structure {
   forms: Form[];
   fields: Field[];
   timezone: string;
+  /** Día en que empieza el registro (ajuste tracking_from): antes nada sale como pendiente. */
+  trackingFrom: string | null;
   pendingProposals: number;
 }
 
@@ -27,7 +29,7 @@ export async function loadStructure(): Promise<Structure> {
     fetchAll<Area>((a, b) => api().from('areas').select('*').range(a, b)),
     fetchAll<Form>((a, b) => api().from('forms').select('*').range(a, b)),
     fetchAll<Field>((a, b) => api().from('fields').select('*').range(a, b)),
-    rpc<{ timezone: string }>('whoami', {}),
+    rpc<{ timezone: string; tracking_from?: string | null }>('whoami', {}),
     api().from('proposals').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
   ]);
   return {
@@ -35,6 +37,7 @@ export async function loadStructure(): Promise<Structure> {
     forms: forms.sort(byOrder),
     fields: fields.sort(byOrder),
     timezone: who.timezone,
+    trackingFrom: who.tracking_from ?? null,
     pendingProposals: pending.count ?? 0,
   };
 }
@@ -42,7 +45,7 @@ export async function loadStructure(): Promise<Structure> {
 // Copia local de la ESTRUCTURA (cuestionarios, sin datos personales) para abrir la app y registrar
 // sin cobertura; los registros hechos así van a la cola local (outbox) y se envían al volver la red.
 const CACHE_KEY = 'lifeos.structure';
-const EMPTY: Structure = { areas: [], forms: [], fields: [], timezone: 'Europe/Zurich', pendingProposals: 0 };
+const EMPTY: Structure = { areas: [], forms: [], fields: [], timezone: 'Europe/Zurich', trackingFrom: null, pendingProposals: 0 };
 
 function readCache(): Structure | null {
   try {

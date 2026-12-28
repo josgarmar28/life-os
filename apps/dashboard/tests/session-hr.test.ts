@@ -1,4 +1,4 @@
-// Análisis del pulso por sesión con series sintéticas (aún no hay datos reales: el puente guarda desde el 28-dic-2026).
+// Análisis del pulso por sesión con series sintéticas (aún no hay datos reales: el puente guarda desde el 4-ene-2027).
 import { describe, expect, it } from 'vitest';
 import { PROTOCOLS } from '@shared/cardio.ts';
 import { analyzeSession, type Point } from '@shared/session-hr.ts';

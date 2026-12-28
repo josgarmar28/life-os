@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INGEST_FROM, IngestError, MAX_HR_SAMPLES, MAX_ITEMS, normalizePayload, normalizeSessionHr, num, reduceHr } from '@shared/ingest-health.ts';
 
-// Las pruebas de formato usan fechas de diciembre: sin corte. El corte del 28-dic se prueba aparte.
+// Las pruebas de formato usan fechas de diciembre: sin corte. El corte del 4-ene se prueba aparte.
 const norm = (b: unknown) => normalizePayload(b, { from: null });
 
 const at = '2026-12-08T06:00:00+01:00';
@@ -73,34 +73,34 @@ describe('puente con Salud: normalización', () => {
   });
 });
 
-describe('puente con Salud: solo desde el 28-dic-2026', () => {
-  it('rechaza lo anterior al corte y acepta desde la medianoche del 28-dic', () => {
-    expect(INGEST_FROM).toBe('2026-12-28T00:00:00+01:00');
+describe('puente con Salud: solo desde el 4-ene-2027', () => {
+  it('rechaza lo anterior al corte y acepta desde la medianoche del 4-ene', () => {
+    expect(INGEST_FROM).toBe('2027-01-04T00:00:00+01:00');
     const { payload, rejected } = normalizePayload({
       observations: [
         { metric: 'resting_hr', value: 52, at: '2026-12-08T06:00:00+01:00' },
-        { metric: 'resting_hr', value: 52, at: '2026-12-27T23:59:00+01:00' },
-        { metric: 'resting_hr', value: 52, at: '2026-12-28T00:00:00+01:00' },
-        { metric: 'resting_hr', value: 51, at: '2026-12-27T23:30:00Z' },
+        { metric: 'resting_hr', value: 52, at: '2027-01-03T23:59:00+01:00' },
+        { metric: 'resting_hr', value: 52, at: '2027-01-04T00:00:00+01:00' },
+        { metric: 'resting_hr', value: 51, at: '2027-01-03T23:30:00Z' },
       ],
     });
-    expect(payload.observations.map((o) => o.at)).toEqual(['2026-12-28T00:00:00+01:00', '2026-12-27T23:30:00Z']);
-    expect(rejected.map((r) => [r.index, r.error.split(':')[0]])).toEqual([[0, 'anterior al 28-dic-2026'], [1, 'anterior al 28-dic-2026']]);
+    expect(payload.observations.map((o) => o.at)).toEqual(['2027-01-04T00:00:00+01:00', '2027-01-03T23:30:00Z']);
+    expect(rejected.map((r) => [r.index, r.error.split(':')[0]])).toEqual([[0, 'anterior al 4-ene-2027'], [1, 'anterior al 4-ene-2027']]);
   });
 
   it('el sueño cuenta por el día en que termina; el entreno, por el día en que empieza', () => {
     const { payload, rejected } = normalizePayload({
       sleep: [
-        { start: '2026-12-26T20:30:00+01:00', end: '2026-12-27T05:00:00+01:00' },
-        { start: '2026-12-27T20:30:00+01:00', end: '2026-12-28T05:00:00+01:00' },
+        { start: '2027-01-02T20:30:00+01:00', end: '2027-01-03T05:00:00+01:00' },
+        { start: '2027-01-03T20:30:00+01:00', end: '2027-01-04T05:00:00+01:00' },
       ],
       workouts: [
-        { start: '2026-12-27T18:00:00+01:00', end: '2026-12-27T18:30:00+01:00' },
-        { start: '2026-12-28T07:00:00+01:00', end: '2026-12-28T07:30:00+01:00' },
+        { start: '2027-01-03T18:00:00+01:00', end: '2027-01-03T18:30:00+01:00' },
+        { start: '2027-01-04T07:00:00+01:00', end: '2027-01-04T07:30:00+01:00' },
       ],
     });
     expect(payload.sleep).toHaveLength(1);
-    expect(payload.sleep[0].end).toBe('2026-12-28T05:00:00+01:00');
+    expect(payload.sleep[0].end).toBe('2027-01-04T05:00:00+01:00');
     expect(payload.workouts).toHaveLength(1);
     expect(rejected.map((r) => [r.kind, r.index])).toEqual([['sleep', 0], ['workouts', 0]]);
   });
@@ -152,15 +152,15 @@ describe('puente con Salud: noche a partir de las fases', () => {
     expect(rejected.map((r) => r.error.split(':')[0])).toEqual(['fase no admitida', 'noches no guardadas']);
   });
 
-  it('aplica el corte del 28-dic por el día en que termina la noche', () => {
+  it('aplica el corte del 4-ene por el día en que termina la noche', () => {
     const { payload, rejected } = normalizePayload({ sleep_stages: [
-      stage('Lent', '2026-12-26T21:00:00+01:00', '2026-12-27T05:00:00+01:00'),
-      stage('Lent', '2026-12-27T21:00:00+01:00', '2026-12-28T05:00:00+01:00'),
+      stage('Lent', '2027-01-02T21:00:00+01:00', '2027-01-03T05:00:00+01:00'),
+      stage('Lent', '2027-01-03T21:00:00+01:00', '2027-01-04T05:00:00+01:00'),
     ] });
     expect(payload.sleep).toHaveLength(1);
-    expect(payload.sleep[0].end).toBe('2026-12-28T05:00:00+01:00');
+    expect(payload.sleep[0].end).toBe('2027-01-04T05:00:00+01:00');
     expect(rejected).toHaveLength(1);
-    expect(rejected[0].error).toContain('anterior al 28-dic-2026');
+    expect(rejected[0].error).toContain('anterior al 4-ene-2027');
   });
 });
 
@@ -203,10 +203,10 @@ describe('puente con Salud: pulso por sesión', () => {
     ]);
   });
 
-  it('aplica el corte del 28-dic y limita el tamaño', () => {
+  it('aplica el corte del 4-ene y limita el tamaño', () => {
     const old = normalizeSessionHr({ session_hr: [{ session_id: id, samples: [{ at: '2026-12-08T06:00:00+01:00', bpm: 90 }] }] });
     expect(old.payload.session_hr).toEqual([]);
-    expect(old.rejected[0].error).toContain('anterior al 28-dic-2026');
+    expect(old.rejected[0].error).toContain('anterior al 4-ene-2027');
     const many = Array.from({ length: MAX_HR_SAMPLES + 1 }, (_, i) => ({ at: at(i), bpm: 100 }));
     expect(normalizeSessionHr({ session_hr: [{ session_id: id, samples: many }] }).rejected[0].error).toContain('Demasiadas lecturas');
     expect(() => normalizeSessionHr({ session_hr: [] })).toThrow(IngestError);

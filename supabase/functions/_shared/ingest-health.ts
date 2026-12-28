@@ -12,8 +12,8 @@
 // Un elemento inválido se rechaza con su motivo; el resto se acepta (el Atajo puede mandar lotes grandes).
 
 export const MAX_BODY_CHARS = 1_000_000;
-/** El registro empieza el 28-dic-2026 (decisión de martagon, 27-dic; antes era el 4-ene): lo anterior no se guarda. Diciembre y enero en Suiza y España son +01:00. */
-export const INGEST_FROM = '2026-12-28T00:00:00+01:00';
+/** Todo LIFE OS empieza el 4-ene-2027 (decisión de martagon, 15-dic): lo anterior no se guarda. Enero en Suiza y España es +01:00. */
+export const INGEST_FROM = '2027-01-04T00:00:00+01:00';
 export const MAX_ITEMS = 2000;
 
 export interface Observation { metric: string; value: number; at: string }
@@ -81,7 +81,7 @@ function optional(o: Record<string, unknown>, key: string, out: Record<string, u
 export function normalizePayload(body: unknown, opts: { from?: string | null } = {}): { payload: HealthPayload; rejected: Rejected[] } {
   const from = opts.from === undefined ? INGEST_FROM : opts.from;
   const tooOld = (instant: string) => from !== null && Date.parse(instant) < Date.parse(from);
-  const TOO_OLD = 'anterior al 28-dic-2026: el puente solo guarda desde esa fecha';
+  const TOO_OLD = 'anterior al 4-ene-2027: el puente solo guarda desde esa fecha';
   const root = asObj(body);
   if (!root) throw new IngestError('El cuerpo debe ser un objeto JSON');
   const list = (k: 'observations' | 'sleep' | 'sleep_stages' | 'workouts'): unknown[] => {
@@ -124,7 +124,7 @@ export function normalizePayload(body: unknown, opts: { from?: string | null } =
     const start = iso(o.start);
     const end = iso(o.end);
     if (!start || !end) throw new IngestError('start y end necesitan fecha ISO con zona horaria');
-    // La noche pertenece al día en que termina (acaba el 28-dic por la mañana = primera noche válida).
+    // La noche pertenece al día en que termina (acaba el 4-ene por la mañana = primera noche válida).
     if (tooOld(end)) throw new IngestError(TOO_OLD);
     const item: Record<string, unknown> = { start, end };
     for (const k of ['asleep_min', 'in_bed_min', 'awake_min']) optional(o, k, item);
@@ -246,7 +246,7 @@ export function normalizeSessionHr(body: unknown, opts: { from?: string | null }
         if (from !== null && t * 1000 < Date.parse(from)) { old++; continue; }
         samples.push({ t, bpm });
       }
-      if (samples.length === 0 && old > 0) throw new IngestError('anterior al 28-dic-2026: el puente solo guarda desde esa fecha');
+      if (samples.length === 0 && old > 0) throw new IngestError('anterior al 4-ene-2027: el puente solo guarda desde esa fecha');
       if (bad > samples.length) throw new IngestError(`demasiadas lecturas ilegibles (${bad} de ${bad + samples.length}): fecha ISO con zona y bpm numérico`);
       const reduced = reduceHr(samples);
       if (!reduced) throw new IngestError('ninguna lectura válida (25-250 lpm)');

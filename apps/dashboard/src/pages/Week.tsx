@@ -36,7 +36,7 @@ export function Week({ date }: { date?: string }) {
   const { start, end, fetchFrom } = weekRange(date ?? (dow < 2 ? addDays(today, -7) : today));
   const active = s.forms.filter((f) => f.status === 'active');
   const entries = useAsync(() => loadEntries({ formIds: active.map((f) => f.id), from: fetchFrom, to: end }), [start, active.length], `semana:${start}:${today}`);
-  const w = entries.data ? summarizeWeek(s.areas, s.forms, s.fields, entries.data, start, today) : null;
+  const w = entries.data ? summarizeWeek(s.areas, s.forms, s.fields, entries.data, start, today, s.trackingFrom) : null;
   const isCurrent = start === weekRange(today).start;
 
   return (
@@ -91,7 +91,7 @@ export function Week({ date }: { date?: string }) {
                   <span className="grow li-icon"><Glyph value={f.area.icon} slug={f.area.slug} />{f.form.name}</span>
                   {f.form.cadence === 'daily' ? (
                     <span className="dots" role="img" aria-label={`${f.days.length} de ${f.expected} días`}>
-                      {w.dates.map((d, i) => <span key={d} className={f.days.includes(d) ? 'dot ok' : i < w.elapsed ? 'dot todo' : 'dot'} />)}
+                      {w.dates.map((d, i) => <span key={d} className={f.days.includes(d) ? 'dot ok' : i < w.elapsed && d >= w.from ? 'dot todo' : 'dot'} />)}
                     </span>
                   ) : null}
                   <span className="muted small count">

@@ -66,12 +66,14 @@ select pg_temp.assert_eq('late tick', pg_temp.run_as('service_role', $$api.push_
 -- Revisión semanal: domingo a la hora elegida; desactivada, nada.
 select pg_temp.assert_eq('weekly review', pg_temp.run_as('service_role', $$(select string_agg(x->>'title' || ' ' || (x->>'url'), ',') from jsonb_array_elements(api.push_claim('2027-01-17 18:20+01')) x)$$),
   'Revisión semanal /semana');
--- Pausa hasta el 1 de enero (la pidió él): en diciembre no sale nada; el 1 se reanuda solo.
+-- Pausa hasta el 4 de enero (la pidió él hasta el 1 y la alargó al 4): antes no sale nada; el 4 se reanuda solo.
 select pg_temp.as_owner();
-select pg_temp.assert_eq('paused until', pg_temp.run_as('authenticated', $$(api.push_settings()->>'paused_until')$$), '2027-01-01');
+select pg_temp.assert_eq('paused until', pg_temp.run_as('authenticated', $$(api.push_settings()->>'paused_until')$$), '2027-01-04');
+select pg_temp.assert_eq('tracking from', pg_temp.run_as('authenticated', $$(api.whoami()->>'tracking_from')$$), '2027-01-04');
 select pg_temp.assert_eq('paused', pg_temp.run_as('service_role', $$api.push_claim('2026-12-20 18:20+01')::text$$), '[]');
 select pg_temp.assert_eq('paused, not logged', (select count(*) from core.push_log where local_date = '2026-12-20'), 0::bigint);
-select pg_temp.assert_eq('resumes on the day', pg_temp.run_as('service_role', $$(select string_agg(x->>'key', ',') from jsonb_array_elements(api.push_claim('2027-01-01 05:35+01')) x)$$), 'dia');
+select pg_temp.assert_eq('still paused on the 1st', pg_temp.run_as('service_role', $$api.push_claim('2027-01-01 05:35+01')::text$$), '[]');
+select pg_temp.assert_eq('resumes on the day', pg_temp.run_as('service_role', $$(select string_agg(x->>'key', ',') from jsonb_array_elements(api.push_claim('2027-01-04 05:35+01')) x)$$), 'dia');
 select pg_temp.run_as('authenticated', $$api.save_push_pause(null)$$);
 select pg_temp.assert_eq('pause removed', pg_temp.run_as('service_role', $$(select string_agg(x->>'key', ',') from jsonb_array_elements(api.push_claim('2026-12-27 18:20+01')) x)$$), 'semana');
 update core.push_reminder set enabled = false where key = 'semana';
