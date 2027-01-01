@@ -60,7 +60,7 @@ test('agua y sal: un toque suma, deshacer anula y se ve el aviso para beber en A
   expect(sql(`select value::text from core.setting where key = 'salt_ref_g'`)).toBe('6');
 
   // Lo que hay en el historial de Nutrición y su gráfica por día.
-  await page.goto('/a/nutricion');
+  await page.goto('/a/nutricion/registros');
   await expect(page.locator('.hydro')).toBeVisible();
   await expect(page.getByText('Agua por día')).toBeVisible();
 });

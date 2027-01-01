@@ -8,6 +8,7 @@ import { flushOutbox, isNetworkError, readOutbox } from './outbox';
 import { Login } from './pages/Login';
 import { AreaCards, Overview } from './pages/Overview';
 import { AreaPage } from './pages/AreaPage';
+import { isNutritionPath, Nutrition } from './pages/Nutrition';
 import { EntryForm } from './pages/EntryForm';
 import { ManageArea, ManageList } from './pages/Manage';
 import { Proposals } from './pages/Proposals';
@@ -127,6 +128,7 @@ function Shell({ path, loc }: { path: string; loc: { search: string } }) {
   if (path === '/' || path === '') page = <Overview />;
   else if ((m = match('/a/:area/:form/nuevo', path))) page = <EntryForm key={path} areaSlug={m.area} formSlug={m.form} />;
   else if ((m = match('/a/:area/:form/editar/:id', path))) page = <EntryForm key={path} areaSlug={m.area} formSlug={m.form} entryId={m.id} />;
+  else if (isNutritionPath(path)) page = <Nutrition path={path} />;
   else if (path === '/cuerpo') page = <Body />;
   else if (path === '/a') page = <AreasIndex />;
   else if ((m = match('/a/:area', path))) page = <AreaPage key={path} slug={m.area} />;
