@@ -104,7 +104,8 @@ export function weekMenu(menuAt: (date: string) => MealsPlan | null, ws: string)
     const present = recipes.filter((r): r is string => r !== null);
     const same = present.every((r) => r === present[0]);
     if (same && present.length > 1) {
-      constant.push({ slot, name: days.find((d) => d)!.meals.find((m) => m.slot === slot)!.name });
+      const first = days.flatMap((d) => d?.meals ?? []).find((m) => m.slot === slot)!;
+      constant.push({ slot, name: first.name });
     } else varying.push(slot);
   }
   return { days, varying, constant };

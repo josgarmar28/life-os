@@ -48,6 +48,12 @@ describe('menú', () => {
     expect(w.days[1]!.meals).toHaveLength(3);
     expect(w.days[2]!.meals).toHaveLength(1);
   });
+  it('un hueco que falta en el primer día (otro plan, o sin intra) no rompe la semana', () => {
+    const other: MealsPlan = { ...plan, days: plan.days.map((d) => ({ ...d, meals: [{ slot: 'comida', recipe: 'r1' }] })) };
+    const w = weekMenu((d) => (d < '2027-01-13' ? other : plan), '2027-01-11');
+    expect(w.constant.map((c) => c.slot)).toContain('batido');
+    expect(w.constant.find((c) => c.slot === 'batido')!.name).toBe('Batido');
+  });
   it('slotLabel conoce los huecos habituales y pone mayúscula a los demás', () => {
     expect(slotLabel('intra')).toBe('Durante las pesas');
     expect(slotLabel('post_entreno')).toBe('Post entreno');
