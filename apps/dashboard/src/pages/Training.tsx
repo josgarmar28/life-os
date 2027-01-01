@@ -11,6 +11,7 @@ import { loadEntries, useAsync, useStructure } from '../data';
 import { Link } from '../router';
 import { Icon } from '../components/Icon';
 import { Empty } from '../components/Empty';
+import { SectionNav } from '../components/SectionNav';
 import { explainError, rpc } from '../supabase';
 import { send } from '../outbox';
 import { shortDate, usePlans } from '../plans';
@@ -321,6 +322,7 @@ export function Training({ date: initial }: { date?: string }) {
     const others = plan?.days.filter((d) => d.kind !== 'descanso') ?? [];
     return (
       <main>
+        <SectionNav section="entreno" />
         {header}
         {gyms.length > 1 ? (
           <section className="card">

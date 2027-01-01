@@ -20,13 +20,15 @@ export function movingAverage(series: Point[], n = 7): Point[] {
  * Gráfica de un campo en un periodo: cada día con dato es un punto y la línea es la media de 7 días
  * (lo que decide en peso y sueño). `bars` dibuja barras (p. ej. series por semana).
  */
-export function TrendChart({ series, from, to, label, format, bars = false }: {
+export function TrendChart({ series, from, to, label, format, bars = false, connect = false }: {
   series: Point[];
   from: string;
   to: string;
   label: string;
   format: (v: number) => string;
   bars?: boolean;
+  /** Une los puntos tal cual (series con pocos datos, como una marca por sesión) en vez de la media de 7 días. */
+  connect?: boolean;
 }) {
   const span = Math.max(1, (Date.parse(to) - Date.parse(from)) / 86400000);
   const x = (d: string) => PAD.l + ((Date.parse(d) - Date.parse(from)) / 86400000 / span) * (W - PAD.l - PAD.r);
@@ -37,7 +39,7 @@ export function TrendChart({ series, from, to, label, format, bars = false }: {
   const m = bars ? 0 : (hi - lo) * 0.12;
   lo -= m; hi += m;
   const y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo)) * (H - PAD.t - PAD.b);
-  const avg = bars ? [] : movingAverage(series);
+  const avg = bars ? [] : connect ? series : movingAverage(series);
   const line = avg.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
   const barW = Math.max(4, ((W - PAD.l - PAD.r) / Math.max(series.length, 1)) * 0.6);
   const desc = series.length
