@@ -906,3 +906,12 @@ h2.h-icon > .ico { color: var(--accent); font-size: 1.1rem; }
 @media (prefers-reduced-motion: reduce) { .hydro-bar > span { transition: none; } }
 .water-window { margin: 8px 0 2px 34px; align-items: flex-end; }
 .water-window label { display: flex; flex-direction: column; gap: 4px; }
+
+/* Entreno › Progreso */
+.muscle-bar { display: block; position: relative; height: 8px; margin-top: 6px; border-radius: 999px; background: var(--chip); border: 1px solid var(--border); }
+.muscle-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--accent); }
+.muscle-plan { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); opacity: 0.55; }
+.muscle-list li { gap: 12px; }
+.compare-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+.compare-pick label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.card > select { margin: 6px 0; }
