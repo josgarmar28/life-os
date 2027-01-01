@@ -8,6 +8,7 @@ import { Sparkline } from '../components/Sparkline';
 import { NowCard } from './Schedule';
 import { shortDate } from '../plans';
 import { TripBanner } from './Trip';
+import { PlansCard } from './Calendar';
 import { SyncCard } from '../components/SyncCard';
 import { Ring } from '../components/Ring';
 import { Glyph, Icon } from '../components/Icon';
@@ -102,6 +103,7 @@ export function Overview() {
       </header>
 
       <NowCard />
+      <PlansCard />
       <TripBanner />
 
       {s.pendingProposals ? (

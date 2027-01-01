@@ -5,6 +5,7 @@ import { localDate } from '@shared/stats.ts';
 import { gymForDate, HOME_GYM, planFor, type GymPeriod, type MealsPlan, type PlanRow, type SchedulePlan, type TrainingPlan, type WeekRow } from '@shared/plans.ts';
 import type { StockMove } from '@shared/shopping.ts';
 import { tripDayFor, type TripRow } from '@shared/trip.ts';
+import type { EventRow } from '@shared/events.ts';
 import { api, fetchAll } from './supabase';
 import { isNetworkError } from './outbox';
 import { useStructure } from './data';
@@ -26,6 +27,7 @@ interface Data {
   orders: OrderRow[];
   moves: StockMove[];
   trips: TripRow[];
+  events: EventRow[];
 }
 
 interface Ctx extends Data {
@@ -36,7 +38,7 @@ interface Ctx extends Data {
 }
 
 const KEY = 'lifeos.plans';
-const EMPTY: Data = { plans: [], weeks: [], periods: [], orders: [], moves: [], trips: [] };
+const EMPTY: Data = { plans: [], weeks: [], periods: [], orders: [], moves: [], trips: [], events: [] };
 const PlansCtx = createContext<Ctx | null>(null);
 
 function readCache(): Data | null {
@@ -49,7 +51,7 @@ function readCache(): Data | null {
 }
 
 async function load(tz: string): Promise<Data> {
-  const [plans, weeks, periods, orders, moves, trips] = await Promise.all([
+  const [plans, weeks, periods, orders, moves, trips, events] = await Promise.all([
     fetchAll<PlanRow>((a, b) => api().from('plans').select('*').order('version').range(a, b)),
     fetchAll<WeekRow>((a, b) => api().from('weeks').select('week_start,telework,away,note').order('week_start').range(a, b)),
     fetchAll<GymPeriod>((a, b) => api().from('gym_periods').select('id,gym,date_from,date_to,note').order('date_from').range(a, b)),
@@ -58,6 +60,8 @@ async function load(tz: string): Promise<Data> {
       api().from('stock_moves').select('product,kind,qty,occurred_at').order('occurred_at').range(a, b)),
     // Si la migración de viajes aún no está aplicada, el resto de la app sigue funcionando sin viajes.
     fetchAll<TripRow>((a, b) => api().from('trips').select('*').order('date_from').range(a, b)).catch(() => [] as TripRow[]),
+    // Igual con los planes puntuales (calendario mensual).
+    fetchAll<EventRow>((a, b) => api().from('events').select('*').order('date_from').range(a, b)).catch(() => [] as EventRow[]),
   ]);
   return {
     plans,
@@ -66,6 +70,7 @@ async function load(tz: string): Promise<Data> {
     orders,
     moves: moves.map((m) => ({ ...m, qty: Number(m.qty), local_date: localDate(new Date(m.occurred_at), tz) })),
     trips,
+    events,
   };
 }
 

@@ -3,6 +3,7 @@
 // comprueba la forma mínima) y cómo se resuelve "qué toca" en un día y a una hora.
 // Lo usan el dashboard (Horario, Hoy, Entreno, Compra) y el conector de Claude.
 import { addDays, weekStart } from './stats.ts';
+import { eventsOn, hhmm, type EventRow } from './events.ts';
 
 export type PlanKind = 'schedule' | 'training' | 'meals';
 /** Día ISO: 1 = lunes … 7 = domingo. */
@@ -502,6 +503,8 @@ export interface AgendaItem {
   cook?: { session: CookSession; recipes: { recipe: Recipe; servings: number; note?: string }[] };
   /** Pedido que llega ese día (no está en el horario: sale de los pedidos). */
   delivery?: { orderId: string; items: number };
+  /** Plan puntual con hora (comida con gente, cita…): sale de core.event, no del horario. */
+  event?: EventRow;
 }
 
 export interface AgendaInput {
@@ -513,12 +516,14 @@ export interface AgendaInput {
   deliveries?: { id: string; delivery_date: string; items: unknown[]; status: string }[];
   /** Lo que un viaje cambia ese día (ver tripDayFor en trip.ts). */
   trip?: TripDay | null;
+  /** Planes puntuales (todos; se filtran por fecha aquí). */
+  events?: EventRow[];
 }
 
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const fromMin = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-export function agendaFor(i: AgendaInput): { items: AgendaItem[]; telework: boolean; away: boolean; training: TrainingDay | null; meals: MealDay | null } {
+export function agendaFor(i: AgendaInput): { items: AgendaItem[]; telework: boolean; away: boolean; training: TrainingDay | null; meals: MealDay | null; allDay: EventRow[] } {
   const wd = isoWeekday(i.date);
   const ws = weekSettings(i.weeks, i.schedule, i.date);
   const telework = ws.telework.includes(wd);
@@ -565,8 +570,15 @@ export function agendaFor(i: AgendaInput): { items: AgendaItem[]; telework: bool
       items.push({ id: `pedido-${o.id}`, start: '09:00', title: 'Recibir el pedido', icon: '📦', link: { kind: 'shopping' }, delivery: { orderId: o.id, items: o.items.length } });
     }
   }
+  // Planes puntuales: con hora entran en la agenda; de todo el día (o de varios días) van aparte, arriba.
+  const todays = eventsOn(i.events ?? [], i.date);
+  for (const e of todays) {
+    const start = hhmm(e.start_time);
+    if (!start) continue;
+    items.push({ id: `plan-${e.id}`, start, end: hhmm(e.end_time) ?? undefined, title: e.title, detail: [e.place, e.note].filter(Boolean).join(' · ') || undefined, icon: '📅', event: e });
+  }
   items.sort((a, b) => a.start.localeCompare(b.start) || (a.end ?? '').localeCompare(b.end ?? ''));
-  return { items, telework, away, training, meals: mealsDay };
+  return { items, telework, away, training, meals: mealsDay, allDay: todays.filter((e) => !e.start_time) };
 }
 
 /**
