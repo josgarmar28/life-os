@@ -1,0 +1,34 @@
+/* Nutrición: menú de la semana, peso y medidas. Solo clases .nut-*; usa las variables del tema. */
+.nut-meals { list-style: none; margin: 8px 0 4px; padding: 0; display: flex; flex-direction: column; }
+.nut-meals li { border-top: 1px solid var(--border); }
+.nut-meals li:first-child { border-top: 0; }
+.nut-meals summary { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 10px 0; cursor: pointer; list-style: none; min-height: 44px; }
+.nut-meals summary::-webkit-details-marker { display: none; }
+.nut-slot { font-weight: 650; display: flex; flex-direction: column; line-height: 1.2; }
+.nut-slot small { font-weight: 400; color: var(--muted); font-size: 0.75rem; }
+.nut-name { min-width: 0; }
+.nut-macros { display: block; font-size: 0.78rem; font-weight: 400; margin-top: 1px; }
+.nut-meals details[open] > summary { padding-bottom: 4px; }
+.nut-meals .list { margin: 0 0 8px; }
+.nut-away { margin: 0 0 4px; }
+.nut-totals { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.nut-totals > div { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.nut-totals dt { color: var(--muted); }
+.nut-totals dd { margin: 0; font-weight: 650; text-align: right; }
+.nut-scroll { overflow-x: auto; margin: 8px -4px 4px; padding: 0 4px; scrollbar-width: thin; }
+.nut-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.nut-table th, .nut-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.nut-table thead th { font-size: 0.75rem; font-weight: 650; color: var(--muted); white-space: nowrap; }
+.nut-table tbody th { font-weight: 650; white-space: nowrap; }
+.nut-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nut-table small { display: block; font-weight: 400; color: var(--muted); font-size: 0.72rem; }
+.nut-table tr.on th, .nut-table tr.on td { background: var(--chip); }
+.nut-table tr.today th { box-shadow: inset 2px 0 0 var(--accent); }
+.nut-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 6px 0 12px; }
+.nut-stats > div { display: flex; flex-direction: column; gap: 2px; }
+.nut-stats dt { color: var(--muted); font-size: 0.78rem; }
+.nut-stats dd { margin: 0; font-size: 1.2rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.nut-stats dd small { display: block; font-size: 0.74rem; font-weight: 400; color: var(--muted); }
+.nut-measure { margin-top: 8px; }
+.nut-foot { margin: 12px 4px 0; }
+@media (min-width: 720px) { .nut-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
