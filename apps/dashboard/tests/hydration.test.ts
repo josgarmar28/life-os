@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from '@shared/model.ts';
-import { dailySums, dayTotals, DEFAULT_SALT_REF_G, formatGrams, formatLiters, parseAmount, recentAverage, saltHighG, sinceLabel } from '../src/hydration';
+import { dailySums, dayTotals, DEFAULT_SALT_REF_G, formatGrams, formatLiters, menuSalt, parseAmount, recentAverage, saltHighG, sinceLabel } from '../src/hydration';
 
 const e = (date: string, time: string, data: Record<string, unknown>) =>
   ({ id: `${date}-${time}`, form_id: 'h', local_date: date, occurred_at: `${date}T${time}:00Z`, data }) as unknown as Entry;
@@ -73,5 +73,34 @@ describe('referencia de sal', () => {
     expect(DEFAULT_SALT_REF_G).toBe(6);
     expect(saltHighG(6)).toBe(7.5);
     expect(saltHighG(5)).toBe(6.3);
+  });
+});
+
+describe('menuSalt (sal del menú de hoy)', () => {
+  const meal = (recipeKey: string, name = recipeKey) => ({ recipeKey, name });
+  it('suma lo que llevan los platos y lo que hay que añadir (menú de Suiza, lunes)', () => {
+    const m = menuSalt([meal('batido'), meal('intra', 'Wild Train 65 g'), meal('r1', 'R1 Boloñesa de soja'), meal('merienda'), meal('r2', 'R2 Curry de garbanzos'), meal('aceite_crudo')]);
+    expect(m.base).toBe(3.4);
+    expect(m.add).toBe(2.5);
+    expect(m.known).toBe(true);
+    expect(m.dishes.map((d) => d.add)).toEqual([1.5, 1]);
+    expect(m.unknown).toEqual([]);
+  });
+  it('sábado: burritos y pizza ya llevan la sal, no hay que añadir', () => {
+    const m = menuSalt([meal('batido'), meal('r6'), meal('merienda'), meal('r7')]);
+    expect(m.base).toBe(7.5);
+    expect(m.add).toBe(0);
+  });
+  it('España: 1,5 g por plato de P1 a P3 y el Evocarbs, por su nombre; P4 queda sin estimar', () => {
+    const m = menuSalt([meal('intra', 'Evocarbs 2.0, 2 cacitos'), meal('p1', 'P1 Arroz con pollo'), meal('p4', 'P4 Arroz frío con atún')]);
+    expect(m.base).toBe(0.9);
+    expect(m.add).toBe(1.5);
+    expect(m.unknown).toEqual(['P4 Arroz frío con atún']);
+  });
+  it('sin platos reconocidos no hay estimación del menú', () => {
+    const m = menuSalt([meal('e2e_r1'), meal('intra', 'Algo raro')]);
+    expect(m.known).toBe(false);
+    expect(m.base).toBe(0);
+    expect(m.unknown).toHaveLength(2);
   });
 });

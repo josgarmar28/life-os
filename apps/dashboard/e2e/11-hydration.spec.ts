@@ -1,9 +1,31 @@
 import { expect, test } from '@playwright/test';
 import { ensureOwner, login, setOwnerPassword, sql } from './helpers';
 
+const PLAN_NAME = 'Menú e2e agua y sal';
+
 test.beforeAll(async () => {
   await ensureOwner();
   await setOwnerPassword();
+  // Un menú de Suiza que rige desde ayer: batido (0,5 g) + R1 (0,2 g, añadir 1,5) + R2 (0,8 g, añadir 1) = 1,5 g del menú y 2,5 g por añadir.
+  const days = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+    weekday, kind: 'pesas',
+    meals: [{ slot: 'batido', recipe: 'batido' }, { slot: 'comida', recipe: 'r1' }, { slot: 'cena', recipe: 'r2' }],
+  }));
+  const content = {
+    products: [{ key: 'arroz', name: 'Arroz', package: 1000, unit: 'g', storage: 'despensa' }],
+    recipes: [
+      { key: 'batido', name: 'Batido', ingredients: [{ product: 'arroz', amount: 10 }] },
+      { key: 'r1', name: 'R1 Boloñesa de soja', ingredients: [{ product: 'arroz', amount: 80 }] },
+      { key: 'r2', name: 'R2 Curry de garbanzos', ingredients: [{ product: 'arroz', amount: 90 }] },
+    ],
+    days,
+  };
+  sql(`insert into core.plan (kind, version, name, valid_from, content, source, actor)
+       select 'meals', coalesce(max(version), 0) + 1, '${PLAN_NAME}', current_date - 1, '${JSON.stringify(content)}'::jsonb, 'import', 'e2e' from core.plan where kind = 'meals'`);
+});
+
+test.afterAll(() => {
+  sql(`update core.plan set status = 'archived' where name = '${PLAN_NAME}'`);
 });
 
 /** Suma de lo registrado hoy (versiones vigentes) en el cuestionario de agua y sal. */
@@ -41,13 +63,15 @@ test('agua y sal: un toque suma, deshacer anula y se ve el aviso para beber en A
   expect(today('agua_ml')).toBe(1080);
   expect(sql(`select count(*) from core.entry where is_void`)).not.toBe('0');
 
-  // Sal: estimación, y pasa de 7,5 g (25 % sobre la referencia de 6 g).
-  await card.getByRole('button', { name: '+2', exact: true }).click();
-  await card.getByRole('button', { name: '+2', exact: true }).click();
+  // Sal: el menú de hoy (1,5 g) más lo que anota; es una estimación y pasa de 7,5 g (25 % sobre la referencia de 6 g).
+  await expect(card.locator('.hydro-salt-fig strong')).toHaveText('1,5 g');
+  await expect(card.getByText(/Añade hoy: R1 Boloñesa 1,5 g · R2 Curry 1 g/)).toBeVisible();
+  await card.getByRole('button', { name: 'Anotar 2,5 g' }).click();
   await expect(card.locator('.hydro-salt-fig strong')).toHaveText('4 g');
   expect(sql(`select quality from core.entry e join core.form f on f.id = e.form_id and f.slug = 'hidratacion' where e.data ? 'sal_g' and not e.is_void limit 1`)).toBe('estimated');
   await card.getByRole('button', { name: '+2', exact: true }).click();
   await card.getByRole('button', { name: '+2', exact: true }).click();
+  await expect(card.locator('.hydro-salt-fig strong')).toHaveText('8 g');
   await expect(card.getByText(/por encima de 7,5 g/)).toBeVisible();
 
   // Objetivos editables.

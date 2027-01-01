@@ -106,3 +106,48 @@ export function parseAmount(text: string): number | null {
   const n = Number(text.trim().replace(',', '.'));
   return Number.isFinite(n) && n > 0 ? n : null;
 }
+
+// ---------------------------------------------------------------------------
+// Sal del menú de hoy (nutricion/17 §3-4): lo que llevan los platos y lo que hay que añadir
+// ---------------------------------------------------------------------------
+
+/** Sal (g) que lleva un plato tal cual (`base`) y la que nutrición dice añadir (`add`), por ración. */
+const SALT_BY_RECIPE: Record<string, { base: number; add: number }> = {
+  r1: { base: 0.2, add: 1.5 }, r2: { base: 0.8, add: 1 }, r3: { base: 1.4, add: 0.5 }, r4: { base: 1.6, add: 0.3 },
+  r5: { base: 0.4, add: 1.2 }, r6: { base: 2.8, add: 0 }, r7: { base: 4, add: 0 },
+  batido: { base: 0.5, add: 0 }, merienda: { base: 0.2, add: 0 }, aceite_crudo: { base: 0, add: 0 },
+  // España (nutricion/03d): el arroz, el pollo y la patata no llevan sal; ≈ 1,5 g por plato de P1, P2 y P3.
+  p1: { base: 0, add: 1.5 }, p2: { base: 0, add: 1.5 }, p3: { base: 0, add: 1.5 },
+};
+
+export interface MenuSalt {
+  /** Sal que llevan los platos reconocidos de hoy, sin añadir nada (estimación, ±0,5 g al día). */
+  base: number;
+  /** Sal que conviene añadir hoy según nutrición. */
+  add: number;
+  /** Lo que hay que añadir en cada plato. */
+  dishes: { name: string; add: number }[];
+  /** Hay al menos un plato reconocido: solo entonces la estimación del menú tiene sentido. */
+  known: boolean;
+  /** Platos que no se han podido estimar (no suman). */
+  unknown: string[];
+}
+
+/** Sal de los platos de un día de menú. `intra` depende del producto (Wild Train o Evocarbs), por su nombre. */
+export function menuSalt(meals: { recipeKey: string; name: string }[]): MenuSalt {
+  let base = 0;
+  let add = 0;
+  let known = false;
+  const dishes: MenuSalt['dishes'] = [];
+  const unknown: string[] = [];
+  for (const m of meals) {
+    const intra = m.recipeKey === 'intra' ? (/wild/i.test(m.name) ? { base: 1.7, add: 0 } : /evocarbs/i.test(m.name) ? { base: 0.86, add: 0 } : undefined) : undefined;
+    const t = SALT_BY_RECIPE[m.recipeKey] ?? intra;
+    if (!t) { unknown.push(m.name); continue; }
+    known = true;
+    base += t.base;
+    add += t.add;
+    if (t.add > 0) dishes.push({ name: m.name, add: t.add });
+  }
+  return { base: round1(base), add: round1(add), dishes, known, unknown };
+}
