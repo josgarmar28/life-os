@@ -41,23 +41,24 @@ test('agua y sal: un toque suma, deshacer anula y se ve el aviso para beber en A
   expect(today('agua_ml')).toBe(1080);
   expect(sql(`select count(*) from core.entry where is_void`)).not.toBe('0');
 
-  // Sal: estimación, y pasa de la referencia de 5 g.
+  // Sal: estimación, y pasa de 7,5 g (25 % sobre la referencia de 6 g).
   await card.getByRole('button', { name: '+2', exact: true }).click();
   await card.getByRole('button', { name: '+2', exact: true }).click();
-  await expect(card.getByText('4 g', { exact: true })).toBeVisible();
+  await expect(card.locator('.hydro-salt-fig strong')).toHaveText('4 g');
   expect(sql(`select quality from core.entry e join core.form f on f.id = e.form_id and f.slug = 'hidratacion' where e.data ? 'sal_g' and not e.is_void limit 1`)).toBe('estimated');
   await card.getByRole('button', { name: '+2', exact: true }).click();
-  await expect(card.getByText(/por encima/)).toBeVisible();
+  await card.getByRole('button', { name: '+2', exact: true }).click();
+  await expect(card.getByText(/por encima de 7,5 g/)).toBeVisible();
 
   // Objetivos editables.
-  await card.getByText('Objetivos y cómo se cuenta').click();
+  await card.getByText('Objetivos, cuánta sal añadir y cómo se cuenta').click();
   await card.getByLabel('Agua al día (L)').fill('3');
-  await card.getByLabel('Sal de referencia (g)').fill('6');
+  await card.getByLabel('Sal de referencia (g)').fill('7');
   await card.getByRole('button', { name: 'Guardar' }).click();
   await expect(card.getByText('Objetivos guardados.')).toBeVisible();
   await expect(card.locator('.hydro-figs')).toContainText('/ 3 L');
   expect(sql(`select value::text from core.setting where key = 'water_goal_ml'`)).toBe('3000');
-  expect(sql(`select value::text from core.setting where key = 'salt_ref_g'`)).toBe('6');
+  expect(sql(`select value::text from core.setting where key = 'salt_ref_g'`)).toBe('7');
 
   // Lo que hay en el historial de Nutrición y su gráfica por día.
   await page.goto('/a/nutricion/registros');
