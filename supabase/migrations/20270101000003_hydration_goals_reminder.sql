@@ -1,4 +1,4 @@
--- LIFE OS · Agua y sal: objetivos y aviso para beber (el cuestionario va en 20270101000001).
+-- LIFE OS · Agua y sal: objetivos y aviso para beber (el cuestionario va en 20270101000002).
 --
 -- Pide martagon el 1-ene-2027 (hilo "Controlar agua y sal con recordatorios"):
 --  * Registrar el agua a lo largo del día (un toque = un registro) y la sal, en Nutrición.
