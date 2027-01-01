@@ -183,6 +183,25 @@ declare
      {"key":"fotos_hechas","label":"Fotos de control hechas","type":"boolean"},
      {"key":"notas","label":"Notas","type":"text"}
     ]}
+  ]},
+ {"slug":"piel","name":"Piel","icon":"🧴","sort":75,"description":"Rutina de mañana y noche y seguimiento. Las fotos van solo a la carpeta privada, nunca aquí.",
+  "forms":[
+   {"slug":"rutina","name":"Rutina de piel","cadence":"free","sort":10,"description":"Se marca desde la tarjeta de Hoy: mañana y noche, con el activo y cualquier reacción.",
+    "fields":[
+     {"key":"manana","label":"Rutina de mañana hecha","type":"boolean"},
+     {"key":"noche","label":"Rutina de noche hecha","type":"boolean"},
+     {"key":"activo","label":"Activo de la noche","type":"choice","help":"Retinol y ácido salicílico nunca la misma noche.","options":[{"value":"ninguno","label":"Ninguno"},{"value":"retinol","label":"Retinol"},{"value":"salicilico","label":"Ácido salicílico"}]},
+     {"key":"reaccion","label":"Reacción de la piel","type":"multi","help":"Si dura más de 1-2 días, pausa el último activo que añadiste.","options":[{"value":"escozor","label":"Escozor"},{"value":"rojez","label":"Rojez"},{"value":"descamacion","label":"Descamación"},{"value":"sequedad","label":"Sequedad"},{"value":"granos","label":"Granos nuevos"}]},
+     {"key":"notas","label":"Notas","type":"text"}
+    ]},
+   {"slug":"seguimiento","name":"Seguimiento mensual","cadence":"monthly","sort":20,"description":"Junto con las fotos de cada 4 semanas (luz y distancia iguales, sin flash ni filtros).",
+    "fields":[
+     {"key":"impresion","label":"Impresión general (5 = mucho mejor)","type":"scale","min":1,"max":5,"required":true},
+     {"key":"marcas","label":"Marcas de granos pasados (5 = mucho menos visibles)","type":"scale","min":1,"max":5},
+     {"key":"irritacion","label":"Irritación del último mes (0 = ninguna)","type":"scale","min":0,"max":5},
+     {"key":"fotos_hechas","label":"Fotos de control hechas","type":"boolean","help":"Cara de frente y de ambos lados; se guardan en la carpeta privada, no aquí."},
+     {"key":"notas","label":"Notas","type":"text"}
+    ]}
   ]}
 ]
 $json$;

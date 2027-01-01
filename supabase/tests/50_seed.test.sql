@@ -3,11 +3,11 @@
 \ir _helpers.sql
 
 \ir ../seed/areas-iniciales.sql
-select pg_temp.assert_eq('areas', (select count(*) from core.area), 8::bigint);
+select pg_temp.assert_eq('areas', (select count(*) from core.area), 9::bigint);
 
 update core.field set label = 'Mi etiqueta' where key = 'calidad';
 \ir ../seed/areas-iniciales.sql
-select pg_temp.assert_eq('areas after rerun', (select count(*) from core.area), 8::bigint);
+select pg_temp.assert_eq('areas after rerun', (select count(*) from core.area), 9::bigint);
 select pg_temp.assert_eq('fields stable', (select count(*) from core.field), (select count(distinct (form_id, key)) from core.field));
 select pg_temp.assert_eq('owner change kept', (select label from core.field where key = 'calidad'), 'Mi etiqueta');
 select pg_temp.assert_eq('every form has a field',

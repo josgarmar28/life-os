@@ -13,6 +13,7 @@ import { SyncCard } from '../components/SyncCard';
 import { Ring } from '../components/Ring';
 import { Glyph, Icon } from '../components/Icon';
 import { HydrationCard } from '../components/HydrationCard';
+import { SkinCard } from '../components/SkinCard';
 
 /** Datos de los últimos 60 días de todas las áreas activas y su resumen por cuestionario. */
 function useSummaries() {
@@ -150,6 +151,7 @@ export function Overview() {
       {entries.error ? <p className="error">No se pudieron cargar los datos: {entries.error}</p> : null}
 
       <HydrationCard />
+      <SkinCard />
 
       {entries.data && (tiles.length || weekSets !== null) ? (
         <section className="card" aria-label="Resumen">
