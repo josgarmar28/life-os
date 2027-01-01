@@ -9,7 +9,7 @@ import { readOutbox, sendFull } from '../outbox';
 import { showToast } from '../toast';
 import { Icon } from './Icon';
 import {
-  dayTotals, formatGrams, formatLiters, HYDRATION_AREA, HYDRATION_FORM, parseAmount, SALT_STEPS_G, sinceLabel, WATER_STEPS_ML,
+  dayTotals, formatGrams, formatLiters, HYDRATION_AREA, HYDRATION_FORM, parseAmount, SALT_PER_DISH, SALT_STEPS_G, saltHighG, sinceLabel, WATER_STEPS_ML,
 } from '../hydration';
 
 type Key = 'agua_ml' | 'sal_g';
@@ -148,7 +148,8 @@ export function HydrationCard() {
     }
   }
 
-  const saltOver = salt > s.saltRefG;
+  const saltHigh = saltHighG(s.saltRefG);
+  const saltOver = salt > saltHigh;
   const customRow = (key: Key) => custom === key ? (
     <form className="row gap hydro-other" onSubmit={(e) => { e.preventDefault(); void addOther(key, customText, () => { setCustomText(''); setCustom(null); }); }}>
       <input autoFocus inputMode={key === 'agua_ml' ? 'numeric' : 'decimal'} aria-label={key === 'agua_ml' ? 'Otra cantidad de agua, en ml' : 'Otra cantidad de sal, en gramos'}
@@ -185,7 +186,7 @@ export function HydrationCard() {
 
       <div className="hydro-salt">
         <span className={saltOver ? 'hydro-salt-fig over' : 'hydro-salt-fig'} aria-label={`Sal de hoy: ${formatGrams(salt)} de ${formatGrams(s.saltRefG)}`}>
-          Sal <strong>{formatGrams(salt)}</strong> / {formatGrams(s.saltRefG)}{saltOver ? ' · por encima' : ''}{queuedSalt ? ` · +${formatGrams(queuedSalt)} sin enviar` : ''}
+          Sal <strong>{formatGrams(salt)}</strong> / {formatGrams(s.saltRefG)}{saltOver ? ` · por encima de ${formatGrams(saltHigh)}` : ''}{queuedSalt ? ` · +${formatGrams(queuedSalt)} sin enviar` : ''}
         </span>
         <div className="hydro-btns mini">
           {SALT_STEPS_G.map((g) => (
@@ -203,8 +204,16 @@ export function HydrationCard() {
       {entries.error ? <p className="error small">No se pudo cargar el agua de hoy: {entries.error}</p> : null}
 
       <details className="later hydro-goals">
-        <summary className="muted small">Objetivos y cómo se cuenta</summary>
+        <summary className="muted small">Objetivos, cuánta sal añadir y cómo se cuenta</summary>
         <p className="muted small">La sal son gramos estimados: apunta la que añades o la que notas de más al comer fuera; el menú de cada día no se cuenta solo. Los objetivos son referencias para las barras y el aviso, no una restricción. El aviso para beber se ajusta en Más › Ajustes › Avisos.</p>
+        <h3 className="hydro-h3">Sal que añadir por ración (menú de Suiza)</h3>
+        <table className="hydro-table">
+          <thead><tr><th scope="col">Plato</th><th scope="col">Añadir</th><th scope="col">Total</th></tr></thead>
+          <tbody>{SALT_PER_DISH.map((d) => <tr key={d.dish}><th scope="row">{d.dish}</th><td>{d.add}</td><td>{d.total}</td></tr>)}</tbody>
+        </table>
+        <p className="muted small">Sal yodada (1 cucharadita rasa ≈ 6 g), al final de la cocción y multiplicando por las raciones del lote. Batido, merienda y Wild Train no llevan más. En España: ≈ 1,5 g por plato de arroz, pollo o patata. Objetivo ≈ 6 g los días de pesas y ≈ 5 g en cardio y domingo; un día alto (el sábado suele serlo) no se compensa.</p>
+        <h3 className="hydro-h3">Agua</h3>
+        <p className="muted small">Bebidas (agua, café, té): 2,0 L de base, 2,5-2,8 L los días de pesas y airbike, y 2,0-2,3 L en domingo. Día de pesas: 300-400 ml al despertar, 600-750 ml en el gimnasio, 500 ml de 8 a 12, 250-300 ml con la comida, 500 ml de 13 a 17 y 250-350 ml de 17 a 19:30; desde las 19:30, solo sorbos. Orina amarillo pálido = vas bien. Referencia de nutrición (v0.1), no un límite médico: si tienes tensión alta o problemas de riñón, manda tu médico.</p>
         <div className="row gap wrap">
           <label className="grow small">Agua al día (L)<input inputMode="decimal" value={goalWaterText} onChange={(e) => setGoalWater(e.target.value)} /></label>
           <label className="grow small">Sal de referencia (g)<input inputMode="decimal" value={goalSaltText} onChange={(e) => setGoalSalt(e.target.value)} /></label>

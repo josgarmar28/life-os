@@ -34,9 +34,9 @@ delete from core.form f using core.area a where a.id = f.area_id and a.slug = 'n
 select pg_temp.assert_eq('recreated', (select string_agg(fd.key || ':' || fd.unit, ',' order by fd.sort_order) from core.field fd join core.form f on f.id = fd.form_id
   where f.slug = 'hidratacion'), 'agua_ml:ml,sal_g:g');
 
--- Objetivos: por defecto 2,5 L y 5 g; solo el dueño los cambia, dentro de un rango razonable.
+-- Objetivos: por defecto 2,5 L y 6 g (la migración 4 sube la sal de 5 a 6 g solo si seguía en 5); solo el dueño los cambia, dentro de un rango razonable.
 select pg_temp.as_owner();
-select pg_temp.assert_eq('default goals', pg_temp.run_as('authenticated', $$(api.whoami()->>'water_goal_ml') || ' ' || (api.whoami()->>'salt_ref_g')$$), '2500 5');
+select pg_temp.assert_eq('default goals', pg_temp.run_as('authenticated', $$(api.whoami()->>'water_goal_ml') || ' ' || (api.whoami()->>'salt_ref_g')$$), '2500 6');
 select pg_temp.assert_fails('authenticated', $$select api.save_hydration_goals(100, 5)$$, '%between 500 and 8000%');
 select pg_temp.assert_fails('authenticated', $$select api.save_hydration_goals(2500, 0)$$, '%between 1 and 30%');
 select pg_temp.as_agent();
@@ -44,7 +44,7 @@ select pg_temp.assert_fails('authenticated', $$select api.save_hydration_goals(3
 select pg_temp.as_owner();
 select pg_temp.run_as('authenticated', $$api.save_hydration_goals(3000, 5.5)$$);
 select pg_temp.assert_eq('goals saved', pg_temp.run_as('authenticated', $$(api.whoami()->>'water_goal_ml') || ' ' || (api.whoami()->>'salt_ref_g')$$), '3000 5.5');
-select pg_temp.run_as('authenticated', $$api.save_hydration_goals(2500, 5)$$);
+select pg_temp.run_as('authenticated', $$api.save_hydration_goals(2500, 6)$$);
 
 -- (90_push lo apagó para probar los otros dos avisos: aquí se enciende y se prueba el de agua.)
 update core.push_reminder set enabled = true where key = 'agua';

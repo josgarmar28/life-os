@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from '@shared/model.ts';
-import { dailySums, dayTotals, formatGrams, formatLiters, parseAmount, recentAverage, sinceLabel } from '../src/hydration';
+import { dailySums, dayTotals, DEFAULT_SALT_REF_G, formatGrams, formatLiters, parseAmount, recentAverage, saltHighG, sinceLabel } from '../src/hydration';
 
 const e = (date: string, time: string, data: Record<string, unknown>) =>
   ({ id: `${date}-${time}`, form_id: 'h', local_date: date, occurred_at: `${date}T${time}:00Z`, data }) as unknown as Entry;
@@ -65,5 +65,13 @@ describe('formato', () => {
     expect(parseAmount('')).toBeNull();
     expect(parseAmount('-3')).toBeNull();
     expect(parseAmount('mucho')).toBeNull();
+  });
+});
+
+describe('referencia de sal', () => {
+  it('6 g de referencia y aviso a partir de 7,5 g (25 % más)', () => {
+    expect(DEFAULT_SALT_REF_G).toBe(6);
+    expect(saltHighG(6)).toBe(7.5);
+    expect(saltHighG(5)).toBe(6.3);
   });
 });

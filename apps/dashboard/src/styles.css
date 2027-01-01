@@ -899,6 +899,10 @@ h2.h-icon > .ico { color: var(--accent); font-size: 1.1rem; }
 .hydro-salt-fig { font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .hydro-salt-fig strong { color: var(--text); }
 .hydro-salt-fig.over, .hydro-salt-fig.over strong { color: var(--todo); }
+.hydro-h3 { font-size: 0.9rem; margin: 12px 0 4px; }
+.hydro-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.hydro-table th, .hydro-table td { text-align: left; padding: 4px 6px 4px 0; border-bottom: 1px solid var(--border); font-weight: 500; }
+.hydro-table thead th { color: var(--muted); font-weight: 600; }
 .hydro-other { margin-top: 8px; flex-wrap: nowrap; }
 .hydro-other input { min-width: 0; flex: 1; }
 .hydro-goals { margin-top: 10px; }

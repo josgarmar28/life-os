@@ -6,9 +6,26 @@ import { addDays, type Point } from '@shared/stats.ts';
 export const HYDRATION_AREA = 'nutricion';
 export const HYDRATION_FORM = 'hidratacion';
 
-/** Valores de referencia si aún no se han guardado objetivos: 2,5 L de bebida y 5 g de sal al día. */
+/**
+ * Valores de referencia si aún no se han guardado objetivos: 2,5 L de bebida (rango 2,0-2,8 según el día) y
+ * 6 g de sal total (rango 5-7). Vienen de nutricion/17; son una referencia, no un límite médico.
+ */
 export const DEFAULT_WATER_GOAL_ML = 2500;
-export const DEFAULT_SALT_REF_G = 5;
+export const DEFAULT_SALT_REF_G = 6;
+
+/** A partir de cuántos gramos se avisa «por encima»: 25 % sobre la referencia (7,5 g con 6 g). Un día alto no se compensa. */
+export const saltHighG = (refG: number) => Math.round(refG * 1.25 * 10) / 10;
+
+/** Sal que añadir por ración en el menú v0.5b (Suiza) y por plato en la semana de España (nutricion/17 §3-4). */
+export const SALT_PER_DISH: { dish: string; add: string; total: string }[] = [
+  { dish: 'R1 Boloñesa', add: '1,5 g (¼ cdta)', total: '1,7 g' },
+  { dish: 'R2 Curry de garbanzos', add: '1 g (pizca grande)', total: '1,8 g' },
+  { dish: 'R3 Lentejas', add: '0,5 g (pizca)', total: '1,9 g' },
+  { dish: 'R4 Chili', add: '0,3 g (media pizca)', total: '1,9 g' },
+  { dish: 'R5 Bowl de tofu', add: '1,2 g (⅕ cdta)', total: '1,6 g' },
+  { dish: 'R6 Burritos', add: 'nada', total: '2,8 g' },
+  { dish: 'R7 Pizza', add: 'nada', total: '4 g' },
+];
 
 /** Toques rápidos. */
 export const WATER_STEPS_ML = [250, 500];
