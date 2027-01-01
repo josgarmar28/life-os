@@ -6,7 +6,16 @@ import { useAsync } from '../data';
 import { shortDate } from '../plans';
 import { Icon } from './Icon';
 
-interface Reminder { key: 'dia' | 'semana'; enabled: boolean; at: string; days: number[] }
+interface Reminder {
+  key: 'dia' | 'semana' | 'agua';
+  enabled: boolean;
+  /** Hora del aviso; en el de agua, el inicio de la franja. */
+  at: string;
+  /** Solo el de agua: fin de la franja y minutos sin registrar agua antes de avisar. */
+  until?: string;
+  every_min?: number;
+  days: number[];
+}
 interface Settings {
   public_key: string | null;
   /** Sin avisos programados antes de este día (YYYY-MM-DD); ese día se reanudan solos. */
@@ -18,7 +27,9 @@ interface Settings {
 const REMINDER_TEXT: Record<Reminder['key'], [string, string]> = {
   dia: ['Empezar el día', 'Si a esa hora falta el peso o el registro de mañana.'],
   semana: ['Revisión semanal', 'Para revisar la semana y preparar la siguiente.'],
+  agua: ['Beber agua', 'Si llevas tiempo sin registrar agua, dentro de esta franja y hasta llegar al objetivo del día.'],
 };
+const EVERY_OPTIONS: [number, string][] = [[60, '1 h'], [90, '1 h 30'], [120, '2 h'], [180, '3 h'], [240, '4 h']];
 const DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 const supported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -132,7 +143,10 @@ export function PushCard() {
     if (!next.days.length) return;
     setPending(reminders.map((x) => (x.key === r.key ? next : x)));
     try {
-      await rpc('save_push_reminder', { p_key: next.key, p_enabled: next.enabled, p_at: next.at, p_days: next.days });
+      await rpc('save_push_reminder', {
+        p_key: next.key, p_enabled: next.enabled, p_at: next.at, p_days: next.days,
+        ...(next.key === 'agua' ? { p_until: next.until, p_every_min: next.every_min } : {}),
+      });
       await settings.reload();
     } catch (e) {
       setMsg(explainError(e));
@@ -200,9 +214,22 @@ export function PushCard() {
                 <label className="row gap reminder-head">
                   <input type="checkbox" checked={r.enabled} onChange={(e) => void save(r, { enabled: e.target.checked })} />
                   <span className="grow"><strong>{title}</strong><span className="block muted small">{help}</span></span>
-                  <input type="time" aria-label={`Hora de ${title}`} value={r.at} disabled={!r.enabled}
+                  <input type="time" aria-label={r.key === 'agua' ? 'Inicio de la franja de Beber agua' : `Hora de ${title}`} value={r.at} disabled={!r.enabled}
                     onChange={(e) => { if (e.target.value) void save(r, { at: e.target.value }); }} />
                 </label>
+                {r.key === 'agua' ? (
+                  <div className="row gap wrap water-window">
+                    <label className="small">Hasta
+                      <input type="time" value={r.until ?? '19:00'} disabled={!r.enabled} min={r.at}
+                        onChange={(e) => { if (e.target.value && e.target.value > r.at) void save(r, { until: e.target.value }); }} />
+                    </label>
+                    <label className="small">Avisar si llevas sin registrar
+                      <select value={r.every_min ?? 120} disabled={!r.enabled} onChange={(e) => void save(r, { every_min: Number(e.target.value) })}>
+                        {EVERY_OPTIONS.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                ) : null}
                 <div className="day-chips" role="group" aria-label={`Días de ${title}`}>
                   {DAYS.map((d, i) => {
                     const on = r.days.includes(i + 1);

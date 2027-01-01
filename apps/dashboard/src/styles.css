@@ -880,3 +880,18 @@ h2.h-icon > .ico { color: var(--accent); font-size: 1.1rem; }
 .cardio-run .btn.big:active { transform: scale(0.98); }
 .workout .machine-btn.wide { width: auto; display: flex; }
 .workout .pre-card .chips.tight .chip { min-width: 40px; min-height: 40px; padding: 4px 0; }
+
+/* Agua y sal */
+.hydro-head { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 8px; }
+.hydro-salt { margin-top: 18px; }
+.hydro-bar { height: 10px; border-radius: 999px; background: var(--chip); border: 1px solid var(--border); overflow: hidden; }
+.hydro-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width 0.3s ease; }
+.hydro-bar.over > span { background: var(--todo); }
+.hydro-last { margin: 8px 0 10px; }
+.hydro-other { flex: 1 1 190px; flex-wrap: nowrap; }
+.hydro-other input { min-width: 0; flex: 1; }
+.hydro-goals { margin-top: 14px; }
+.hydro-goals .row { align-items: flex-end; margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .hydro-bar > span { transition: none; } }
+.water-window { margin: 8px 0 2px 34px; align-items: flex-end; }
+.water-window label { display: flex; flex-direction: column; gap: 4px; }
