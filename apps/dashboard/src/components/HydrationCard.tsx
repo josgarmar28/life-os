@@ -8,8 +8,10 @@ import { loadEntries, useAsync, useStructure } from '../data';
 import { readOutbox, sendFull } from '../outbox';
 import { showToast } from '../toast';
 import { Icon } from './Icon';
+import { usePlansFor } from '../plans';
+import { menuDay } from '../nutrition';
 import {
-  dayTotals, formatGrams, formatLiters, HYDRATION_AREA, HYDRATION_FORM, parseAmount, SALT_PER_DISH, SALT_STEPS_G, saltHighG, sinceLabel, WATER_STEPS_ML,
+  dayTotals, formatGrams, formatLiters, HYDRATION_AREA, HYDRATION_FORM, menuSalt, parseAmount, SALT_PER_DISH, SALT_STEPS_G, saltHighG, sinceLabel, WATER_STEPS_ML,
 } from '../hydration';
 
 type Key = 'agua_ml' | 'sal_g';
@@ -25,6 +27,7 @@ export function useHydrationForm() {
 export function HydrationCard() {
   const { s, form } = useHydrationForm();
   const today = localDate(new Date(), s.timezone);
+  const plans = usePlansFor(today);
   const entries = useAsync(
     () => (form ? loadEntries({ formIds: [form.id], from: today, to: today }) : Promise.resolve([])),
     [form?.id, today],
@@ -66,9 +69,8 @@ export function HydrationCard() {
   const queuedWater = waiting.filter((w) => w.key === 'agua_ml').reduce((n, w) => n + w.amount, 0);
   const queuedSalt = waiting.filter((w) => w.key === 'sal_g').reduce((n, w) => n + w.amount, 0);
   const water = totals.waterMl + queuedWater;
-  const salt = Math.round((totals.saltG + queuedSalt) * 10) / 10;
+  const saltAdded = Math.round((totals.saltG + queuedSalt) * 10) / 10;
   const waterPct = Math.min(100, Math.round((water / s.waterGoalMl) * 100));
-  const saltPct = Math.min(100, Math.round((salt / s.saltRefG) * 100));
   const clock = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: s.timezone });
 
   async function add(key: Key, amount: number) {
@@ -148,8 +150,12 @@ export function HydrationCard() {
     }
   }
 
+  // Sal total estimada = la de los platos de hoy (del menú) + la que él anota. Sin menú reconocido, solo la anotada.
+  const menu = menuSalt(menuDay(plans.meals && !plans.meals.preview ? plans.meals.content : null, today)?.meals ?? []);
+  const salt = Math.round((saltAdded + (menu.known ? menu.base : 0)) * 10) / 10;
+  const saltPct = Math.min(100, Math.round((salt / s.saltRefG) * 100));
   const saltHigh = saltHighG(s.saltRefG);
-  const saltOver = salt > saltHigh;
+  const saltOver = menu.known && salt > saltHigh;
   const customRow = (key: Key) => custom === key ? (
     <form className="row gap hydro-other" onSubmit={(e) => { e.preventDefault(); void addOther(key, customText, () => { setCustomText(''); setCustom(null); }); }}>
       <input autoFocus inputMode={key === 'agua_ml' ? 'numeric' : 'decimal'} aria-label={key === 'agua_ml' ? 'Otra cantidad de agua, en ml' : 'Otra cantidad de sal, en gramos'}
@@ -185,8 +191,12 @@ export function HydrationCard() {
       {customRow('agua_ml')}
 
       <div className="hydro-salt">
-        <span className={saltOver ? 'hydro-salt-fig over' : 'hydro-salt-fig'} aria-label={`Sal de hoy: ${formatGrams(salt)} de ${formatGrams(s.saltRefG)}`}>
-          Sal <strong>{formatGrams(salt)}</strong> / {formatGrams(s.saltRefG)}{saltOver ? ` · por encima de ${formatGrams(saltHigh)}` : ''}{queuedSalt ? ` · +${formatGrams(queuedSalt)} sin enviar` : ''}
+        <span className={saltOver ? 'hydro-salt-fig over' : 'hydro-salt-fig'}
+          aria-label={menu.known ? `Sal de hoy: ${formatGrams(salt)} de ${formatGrams(s.saltRefG)}` : `Sal añadida hoy: ${formatGrams(saltAdded)}`}>
+          {menu.known
+            ? <>Sal ≈ <strong>{formatGrams(salt)}</strong> / {formatGrams(s.saltRefG)}{saltOver ? ` · por encima de ${formatGrams(saltHigh)}` : ''}</>
+            : <>Sal añadida <strong>{formatGrams(saltAdded)}</strong></>}
+          {queuedSalt ? ` · +${formatGrams(queuedSalt)} sin enviar` : ''}
         </span>
         <div className="hydro-btns mini">
           {SALT_STEPS_G.map((g) => (
@@ -195,9 +205,18 @@ export function HydrationCard() {
           <button type="button" className="btn small ghost" aria-expanded={custom === 'sal_g'} onClick={() => toggleCustom('sal_g')}>Otra…</button>
         </div>
       </div>
-      <div className={saltOver ? 'hydro-bar thin over' : 'hydro-bar thin'} role="progressbar" aria-label="Sal de hoy" aria-valuemin={0} aria-valuemax={s.saltRefG} aria-valuenow={Math.min(salt, s.saltRefG)}>
-        <span style={{ width: `${saltPct}%` }} />
-      </div>
+      {menu.known ? (
+        <>
+          <div className={saltOver ? 'hydro-bar thin over' : 'hydro-bar thin'} role="progressbar" aria-label="Sal de hoy" aria-valuemin={0} aria-valuemax={s.saltRefG} aria-valuenow={Math.min(salt, s.saltRefG)}>
+            <span style={{ width: `${saltPct}%` }} />
+          </div>
+          <p className="muted small hydro-last">
+            Menú de hoy ≈ {formatGrams(menu.base)} + añadida {formatGrams(saltAdded)}.
+            {menu.add > 0 ? <> Añade hoy: {menu.dishes.map((d) => `${d.name.split(/\s+/).slice(0, 2).join(' ')} ${formatGrams(d.add)}`).join(' · ')}.{' '}
+              <button type="button" className="link" disabled={busy} onClick={() => void add('sal_g', menu.add)}>Anotar {formatGrams(menu.add)}</button></> : null}
+          </p>
+        </>
+      ) : <p className="muted small hydro-last">Sin menú reconocido hoy: solo cuenta la sal que anotas.</p>}
       {customRow('sal_g')}
 
       {msg ? <p className="small" role="status">{msg}</p> : null}
@@ -205,7 +224,7 @@ export function HydrationCard() {
 
       <details className="later hydro-goals">
         <summary className="muted small">Objetivos, cuánta sal añadir y cómo se cuenta</summary>
-        <p className="muted small">La sal son gramos estimados: apunta la que añades o la que notas de más al comer fuera; el menú de cada día no se cuenta solo. Los objetivos son referencias para las barras y el aviso, no una restricción. El aviso para beber se ajusta en Más › Ajustes › Avisos.</p>
+        <p className="muted small">La sal total es una estimación: lo que llevan los platos del menú de hoy (tabla de abajo, ±0,5 g) más la que anotas. Si comes fuera, anota lo que notes de más y descuenta el menú a ojo. Los objetivos son referencias para las barras y el aviso, no una restricción. El aviso para beber se ajusta en Más › Ajustes › Avisos.</p>
         <h3 className="hydro-h3">Sal que añadir por ración (menú de Suiza)</h3>
         <table className="hydro-table">
           <thead><tr><th scope="col">Plato</th><th scope="col">Añadir</th><th scope="col">Total</th></tr></thead>
