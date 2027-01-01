@@ -48,6 +48,9 @@ select pg_temp.assert_eq('keys kept', (select public_key || ' ' || (private_jwk-
   'PUB1 x https://ref.supabase.co/functions/v1/push https://life-os.example');
 select pg_temp.assert_eq('config lists subscriptions', pg_temp.run_as('service_role', $$(select jsonb_array_length(api.push_config()->'subscriptions'))$$), '1');
 
+-- El aviso de beber agua se prueba aparte (91_hydration): aquí se apaga para leer solo los otros dos.
+update core.push_reminder set enabled = false where key = 'agua';
+
 -- "Empezar el día": lunes 11-ene-2027 a las 05:35 en Zúrich, sin peso ni registro de mañana.
 select pg_temp.assert_eq('nothing before 05:30', pg_temp.run_as('service_role', $$api.push_claim('2027-01-11 05:20+01')::text$$), '[]');
 select pg_temp.assert_eq('morning reminder', pg_temp.run_as('service_role', $$(select x->>'body' from jsonb_array_elements(api.push_claim('2027-01-11 05:35+01')) x)$$),

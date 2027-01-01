@@ -5,6 +5,7 @@ import { byOrder } from '@shared/model.ts';
 import { api, fetchAll, rpc } from './supabase';
 import { isNetworkError } from './outbox';
 import { clearWardrobe } from './wardrobe/store';
+import { DEFAULT_SALT_REF_G, DEFAULT_WATER_GOAL_ML } from './hydration';
 
 export interface Structure {
   areas: Area[];
@@ -13,6 +14,9 @@ export interface Structure {
   timezone: string;
   /** Día en que empieza el registro (ajuste tracking_from): antes nada sale como pendiente. */
   trackingFrom: string | null;
+  /** Objetivo de agua (ml/día) y referencia de sal (g/día): referencias editables, no prescripciones. */
+  waterGoalMl: number;
+  saltRefG: number;
   pendingProposals: number;
 }
 
@@ -29,7 +33,7 @@ export async function loadStructure(): Promise<Structure> {
     fetchAll<Area>((a, b) => api().from('areas').select('*').range(a, b)),
     fetchAll<Form>((a, b) => api().from('forms').select('*').range(a, b)),
     fetchAll<Field>((a, b) => api().from('fields').select('*').range(a, b)),
-    rpc<{ timezone: string; tracking_from?: string | null }>('whoami', {}),
+    rpc<{ timezone: string; tracking_from?: string | null; water_goal_ml?: number | null; salt_ref_g?: number | null }>('whoami', {}),
     api().from('proposals').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
   ]);
   return {
@@ -38,6 +42,8 @@ export async function loadStructure(): Promise<Structure> {
     fields: fields.sort(byOrder),
     timezone: who.timezone,
     trackingFrom: who.tracking_from ?? null,
+    waterGoalMl: who.water_goal_ml ?? DEFAULT_WATER_GOAL_ML,
+    saltRefG: who.salt_ref_g ?? DEFAULT_SALT_REF_G,
     pendingProposals: pending.count ?? 0,
   };
 }
@@ -45,12 +51,13 @@ export async function loadStructure(): Promise<Structure> {
 // Copia local de la ESTRUCTURA (cuestionarios, sin datos personales) para abrir la app y registrar
 // sin cobertura; los registros hechos así van a la cola local (outbox) y se envían al volver la red.
 const CACHE_KEY = 'lifeos.structure';
-const EMPTY: Structure = { areas: [], forms: [], fields: [], timezone: 'Europe/Zurich', trackingFrom: null, pendingProposals: 0 };
+const EMPTY: Structure = { areas: [], forms: [], fields: [], timezone: 'Europe/Zurich', trackingFrom: null, waterGoalMl: DEFAULT_WATER_GOAL_ML, saltRefG: DEFAULT_SALT_REF_G, pendingProposals: 0 };
 
 function readCache(): Structure | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? (JSON.parse(raw) as Structure) : null;
+    // Una copia de antes de existir los objetivos no los trae: se completan con los de referencia.
+    return raw ? { ...EMPTY, ...(JSON.parse(raw) as Partial<Structure>) } : null;
   } catch {
     return null;
   }

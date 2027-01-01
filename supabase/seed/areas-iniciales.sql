@@ -124,6 +124,11 @@ declare
      {"key":"agua","label":"Agua","type":"number","unit":"L","min":0,"max":10,"step":0.1},
      {"key":"suplementos","label":"Suplementos tomados","type":"multi","options":[{"value":"creatina","label":"Creatina"},{"value":"omega","label":"Omega"},{"value":"d3","label":"D3"},{"value":"proteina","label":"Proteína en polvo"},{"value":"cafeina","label":"Cafeína"}]},
      {"key":"notas","label":"Notas","type":"text","help":"Comida fuera, cambios del menú"}
+    ]},
+   {"slug":"hidratacion","name":"Agua y sal","cadence":"free","sort":20,"description":"Cada toque suma al total del día. La sal es una estimación.",
+    "fields":[
+     {"key":"agua_ml","label":"Agua","type":"integer","unit":"ml","min":1,"max":3000,"help":"Lo que acabas de beber, en ml (un vaso ≈ 250, una botella ≈ 500)."},
+     {"key":"sal_g","label":"Sal (estimada)","type":"number","unit":"g","min":0.1,"max":30,"step":0.1,"help":"Gramos de sal, no de sodio (1 g de sal ≈ 0,4 g de sodio). Es una estimación."}
     ]}
   ]},
  {"slug":"planificacion","name":"Planificación","icon":"🗓️","sort":50,"description":"Revisión semanal del domingo.",

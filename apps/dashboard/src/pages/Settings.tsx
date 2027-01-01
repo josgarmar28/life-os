@@ -18,7 +18,7 @@ const ACTION_LABEL: Record<string, string> = {
   'field.create': 'Campo creado', 'field.update': 'Campo modificado', 'field.archived': 'Campo archivado', 'field.active': 'Campo recuperado',
   'plan.save': 'Plan guardado', 'plan.archived': 'Plan archivado', 'plan.active': 'Plan recuperado', 'week.save': 'Semana ajustada',
   'stock.record': 'Despensa actualizada', 'order.create': 'Pedido hecho', 'order.received': 'Pedido recibido', 'order.cancelled': 'Pedido cancelado',
-  'push.subscribe': 'Avisos activados', 'push.unsubscribe': 'Avisos desactivados', 'push.reminder': 'Hora de aviso cambiada',
+  'push.subscribe': 'Avisos activados', 'push.unsubscribe': 'Avisos desactivados', 'push.reminder': 'Hora de aviso cambiada', 'hydration.goals': 'Objetivos de agua y sal cambiados',
   'ingest.token_create': 'Token del puente con Salud creado', 'ingest.token_revoke': 'Token del puente con Salud revocado',
   'proposal.create': 'Propuesta nueva', 'proposal.applied': 'Propuesta aprobada', 'proposal.rejected': 'Propuesta rechazada', 'proposal.failed': 'Propuesta fallida', 'proposal.expired': 'Propuesta caducada',
 };

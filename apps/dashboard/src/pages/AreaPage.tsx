@@ -10,6 +10,8 @@ import { send } from '../outbox';
 import { explainError } from '../supabase';
 import { TrendChart } from '../components/TrendChart';
 import { entrySummary, groupSets, keyFields, rowsPerWeek } from '../history';
+import { HydrationCard } from '../components/HydrationCard';
+import { dailySums, formatGrams, formatLiters, HYDRATION_AREA, HYDRATION_FORM } from '../hydration';
 
 const RANGES: [number, string][] = [[30, '30 días'], [90, '90 días'], [365, '1 año']];
 const dayLabel = (d: string) => {
@@ -56,6 +58,7 @@ export function AreaPage({ slug }: { slug: string }) {
         ))}
       </div>
       {msg ? <p className="error">{msg}</p> : null}
+      {area.slug === HYDRATION_AREA ? <HydrationCard /> : null}
       {forms.map((f) => {
         const fields = s.fields.filter((x) => x.form_id === f.id);
         const own = (entries.data ?? []).filter((e) => e.form_id === f.id);
@@ -67,7 +70,9 @@ export function AreaPage({ slug }: { slug: string }) {
             </div>
             <p className="muted small">{CADENCE_LABEL[f.cadence]}{f.description ? ` · ${f.description}` : ''}</p>
             {!entries.data && entries.loading ? <Skeleton rows={3} title={false} /> : <>
-            <Trends fields={fields} entries={own} from={addDays(today, -(days - 1))} to={today} />
+            {area.slug === HYDRATION_AREA && f.slug === HYDRATION_FORM
+              ? <HydrationTrends entries={own} from={addDays(today, -(days - 1))} to={today} />
+              : <Trends fields={fields} entries={own} from={addDays(today, -(days - 1))} to={today} />}
             {own.length ? (
               <ul className="entries">
                 {own.map((e) => (
@@ -94,6 +99,29 @@ export function AreaPage({ slug }: { slug: string }) {
       })}
 
     </main>
+  );
+}
+
+/** Agua y sal: cada toque es un registro, así que se dibuja el total de cada día (no el valor de cada toque). */
+function HydrationTrends({ entries, from, to }: { entries: Entry[]; from: string; to: string }) {
+  const water = dailySums('agua_ml', entries, from, to);
+  const salt = dailySums('sal_g', entries, from, to);
+  if (!water.length && !salt.length) return null;
+  return (
+    <div className="trends">
+      {water.length ? (
+        <figure className="trend-block">
+          <figcaption className="muted small">Agua por día</figcaption>
+          <TrendChart series={water} from={from} to={to} label="Agua por día" format={formatLiters} bars />
+        </figure>
+      ) : null}
+      {salt.length ? (
+        <figure className="trend-block">
+          <figcaption className="muted small">Sal estimada por día</figcaption>
+          <TrendChart series={salt} from={from} to={to} label="Sal estimada por día" format={formatGrams} bars />
+        </figure>
+      ) : null}
+    </div>
   );
 }
 
