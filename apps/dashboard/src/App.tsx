@@ -17,6 +17,7 @@ import { Consent } from './pages/Consent';
 import { Week } from './pages/Week';
 import { Review } from './pages/Review';
 import { Schedule } from './pages/Schedule';
+import { CalendarPage, EventForm } from './pages/Calendar';
 import { Training } from './pages/Training';
 import { Progress } from './pages/Progress';
 import { SessionHr } from './pages/SessionHr';
@@ -140,6 +141,10 @@ function Shell({ path, loc }: { path: string; loc: { search: string } }) {
   else if ((m = match('/revision/:date', path)) && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) page = <Review key={path} date={m.date} />;
   else if (path === '/horario') page = <Schedule />;
   else if ((m = match('/horario/:date', path)) && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) page = <Schedule key={path} date={m.date} />;
+  else if (path === '/calendario') page = <CalendarPage key={`cal${loc.search}`} selected={new URLSearchParams(loc.search).get('d') ?? undefined} />;
+  else if (path === '/calendario/nuevo') page = <EventForm key={`nuevo${loc.search}`} search={loc.search} />;
+  else if ((m = match('/calendario/plan/:id/editar', path))) page = <EventForm key={path} id={m.id} />;
+  else if ((m = match('/calendario/:month', path)) && /^\d{4}-(0[1-9]|1[0-2])$/.test(m.month)) page = <CalendarPage key={`${path}${loc.search}`} month={m.month} selected={new URLSearchParams(loc.search).get('d') ?? undefined} />;
   else if (path === '/entreno') page = <Training />;
   else if (path === '/entreno/progreso') page = <Progress />;
   else if ((m = match('/entreno/:date', path)) && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) page = <Training key={path} date={m.date} />;

@@ -4,6 +4,7 @@ import {
   agendaFor, isoWeekday, localTime, nowAndNext, weekSettings, WEEKDAYS, WEEKDAY_NAME, WEEKDAY_SHORT,
   type AgendaItem, type MealsPlan, type Recipe, type Weekday,
 } from '@shared/plans.ts';
+import { EVENT_KIND_LABEL } from '@shared/events.ts';
 import { useStructure } from '../data';
 import { Link } from '../router';
 import { explainError, rpc } from '../supabase';
@@ -22,7 +23,7 @@ export function Schedule({ date: initial }: { date?: string }) {
   const ws = weekStart(date);
   const agenda = agendaFor({
     date, schedule: plans.schedule?.content ?? null, training: plans.training?.content ?? null,
-    meals: plans.meals?.content ?? null, weeks: p.weeks, deliveries: p.orders, trip,
+    meals: plans.meals?.content ?? null, weeks: p.weeks, deliveries: p.orders, trip, events: p.events,
   });
   const current = date === today ? nowAndNext(agenda.items, localTime(new Date(), s.timezone)).now : null;
   // Al abrir el día de hoy, el bloque actual queda a la vista (no las 05:00).
@@ -72,6 +73,11 @@ export function Schedule({ date: initial }: { date?: string }) {
       <h2 className="cap">{WEEKDAY_NAME[isoWeekday(date)]} {Number(date.slice(8))}
         <span className="muted small"> · {agenda.away ? 'fuera de casa' : agenda.telework ? 'teletrabajo' : isoWeekday(date) <= 5 ? 'oficina' : 'fin de semana'}</span>
       </h2>
+      {agenda.allDay.length ? (
+        <ul className="plan-banners" aria-label="Planes de todo el día">
+          {agenda.allDay.map((e) => <li key={e.id}><Link to={`/calendario/plan/${e.id}/editar`} className="banner"><Icon name="calendar" size={16} /> {e.title}{e.place ? ` · ${e.place}` : ''}</Link></li>)}
+        </ul>
+      ) : null}
       <AgendaList items={agenda.items} current={current?.id ?? null} date={date} meals={plans.meals?.content ?? null} />
     </main>
   );
@@ -181,6 +187,7 @@ function SlotExtra({ it, date, meals, compact }: { it: AgendaItem; date: string;
       </div>
     );
   }
+  if (it.event) return <div className="slot-extra"><span className="muted small">Plan · {EVENT_KIND_LABEL[it.event.kind]}</span><Link to={`/calendario/plan/${it.event.id}/editar`} className="btn small">Ver</Link></div>;
   if (it.delivery) return <div className="slot-extra"><span>{it.delivery.items} productos</span><Link to="/compra/pedidos" className="btn small">Recibir</Link></div>;
   if (it.link?.kind === 'shopping') return <div className="slot-extra"><Link to="/compra" className="btn small">Ver la compra</Link></div>;
   if (it.link?.kind === 'form') {
@@ -221,7 +228,7 @@ export function NowCard() {
   if (!plans.schedule) return null;
   const agenda = agendaFor({
     date: today, schedule: plans.schedule.content, training: plans.training?.content ?? null,
-    meals: plans.meals?.content ?? null, weeks: p.weeks, deliveries: p.orders, trip,
+    meals: plans.meals?.content ?? null, weeks: p.weeks, deliveries: p.orders, trip, events: p.events,
   });
   const { now, next } = nowAndNext(agenda.items, localTime(new Date(), s.timezone));
   const shown = [now, next].filter((x): x is AgendaItem => Boolean(x));
@@ -229,6 +236,7 @@ export function NowCard() {
     <section className="card now-card" aria-label="Ahora">
       <div className="card-head"><h2>Ahora</h2><Link to="/horario" className="small">Todo el día</Link></div>
       {plans.schedule.preview ? <p className="muted small">Vista previa: el horario empieza el {shortDate(plans.schedule.row.valid_from, { day: 'numeric', month: 'long' })}.</p> : null}
+      {agenda.allDay.map((e) => <p key={e.id} className="small"><Icon name="calendar" size={14} /> Hoy: <strong>{e.title}</strong>{e.place ? ` · ${e.place}` : ''}</p>)}
       {shown.length ? <AgendaList items={shown} current={now?.id ?? null} date={today} meals={plans.meals?.content ?? null} compact />
         : <p className="muted">Nada más hoy en el horario.</p>}
     </section>

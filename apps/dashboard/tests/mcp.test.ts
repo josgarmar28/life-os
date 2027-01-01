@@ -3,6 +3,7 @@ import type { Area, Entry, Field, Form } from '@shared/model.ts';
 import { readFileSync } from 'node:fs';
 import { handleBody, handleMessage, TOOLS, type Api, type OrderRow } from '../../../supabase/functions/mcp/handler.ts';
 import type { TripRow } from '@shared/trip.ts';
+import type { EventRow } from '@shared/events.ts';
 import { parsePlanFile, type GymPeriod, type PlanRow, type WeekRow } from '@shared/plans.ts';
 
 const planFile = parsePlanFile(JSON.parse(readFileSync(new URL('../e2e/fixtures/planes-prueba.json', import.meta.url), 'utf8')));
@@ -17,7 +18,7 @@ const peso: Field = { id: 'fd1', form_id: 'fm1', key: 'peso', label: 'Peso', hel
 const e = (d: string, v: number): Entry => ({ id: `e-${d}`, form_id: 'fm1', area_id: 'a1', occurred_at: `${d}T06:00:00Z`, local_date: d, data: { peso: v },
   note: '', source: 'dashboard', quality: 'manual', supersedes_id: null, actor: 'owner', created_at: '' });
 
-interface Extra { plans?: PlanRow[]; weeks?: WeekRow[]; periods?: GymPeriod[]; trips?: TripRow[]; moves?: { product: string; kind: 'count' | 'purchase' | 'adjust'; qty: number; occurred_at: string }[]; orders?: OrderRow[] }
+interface Extra { plans?: PlanRow[]; weeks?: WeekRow[]; periods?: GymPeriod[]; trips?: TripRow[]; events?: EventRow[]; moves?: { product: string; kind: 'count' | 'purchase' | 'adjust'; qty: number; occurred_at: string }[]; orders?: OrderRow[] }
 function fakeApi(entries: Entry[] = [], extra: Extra = {}) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   const api: Api = {
@@ -31,6 +32,7 @@ function fakeApi(entries: Entry[] = [], extra: Extra = {}) {
     weeks: async () => extra.weeks ?? [],
     gymPeriods: async () => extra.periods ?? [],
     trips: async () => extra.trips ?? [],
+    events: async () => extra.events ?? [],
     stockMoves: async () => extra.moves ?? [],
     orders: async () => extra.orders ?? [],
     rpc: async <T,>(fn: string, args: Record<string, unknown>) => {
@@ -257,6 +259,41 @@ describe('planes, horario y despensa', () => {
     expect((await call(withTrip.api, 'lifeos_set_trip', { cancel_id: 'no-uuid' })).isError).toBe(true);
     await call(withTrip.api, 'lifeos_set_trip', { cancel_id: id });
     expect(withTrip.calls).toEqual([{ fn: 'cancel_trip', args: { p_id: id } }]);
+  });
+
+  it('planes puntuales: crear, no duplicar, corregir, cancelar y salir en la agenda', async () => {
+    const { api, calls } = withPlans({ plans: planRows });
+    const made = (await call(api, 'lifeos_set_event', { title: 'Cena con Pablo', kind: 'comida', date: '2027-01-15', start_time: '20:00', place: 'Lausana' })).structuredContent as { id: string; plan: { time: string } };
+    expect(made.id).toBe('new-id');
+    expect(made.plan.time).toBe('20:00');
+    expect(calls.map((c) => c.fn)).toEqual(['save_event']);
+    expect(calls[0].args).toMatchObject({ p_request_id: '00000000-0000-4000-8000-000000000001', p_id: null });
+    expect(calls[0].args.p_event).toMatchObject({ title: 'Cena con Pablo', kind: 'comida', date_from: '2027-01-15', date_to: '2027-01-15', start_time: '20:00', place: 'Lausana' });
+
+    // Validaciones: falta el día, hora sin día único, fin antes que inicio.
+    expect((await call(api, 'lifeos_set_event', { title: 'Sin día' })).isError).toBe(true);
+    const multi = await call(api, 'lifeos_set_event', { title: 'Fin de semana', date_from: '2027-01-16', date_to: '2027-01-17', start_time: '10:00' });
+    expect(multi.isError).toBe(true);
+    expect(multi.content[0].text).toMatch(/solo vale para planes de un día/);
+    expect((await call(api, 'lifeos_set_event', { title: 'X', date: '2027-01-15', start_time: '20:00', end_time: '19:00' })).isError).toBe(true);
+
+    const id = '22222222-2222-4222-8222-222222222222';
+    const row: EventRow = { id, title: 'Cena con Pablo', kind: 'comida', date_from: '2027-01-15', date_to: '2027-01-15', start_time: '20:00:00', end_time: null, place: 'Lausana', note: '', status: 'planned' };
+    const all = withPlans({ plans: planRows, events: [row, { ...row, id: '33333333-3333-4333-8333-333333333333', title: 'Cancelado', status: 'cancelled' }] });
+    const dup = await call(all.api, 'lifeos_set_event', { title: 'cena con pablo', date: '2027-01-15' });
+    expect(dup.isError).toBe(true);
+    expect(dup.content[0].text).toMatch(/Ya hay un plan/);
+    await call(all.api, 'lifeos_set_event', { id, title: 'Cena con Pablo', date: '2027-01-15', start_time: '20:30' });
+    expect(all.calls[0]).toMatchObject({ fn: 'save_event', args: { p_id: id } });
+
+    const list = (await call(all.api, 'lifeos_events', { from: '2027-01-12', to: '2027-02-01' })).structuredContent as { plans: { id: string }[] };
+    expect(list.plans.map((x) => x.id)).toEqual([id]);
+    const day = (await call(all.api, 'lifeos_agenda', { date: '2027-01-15' })).structuredContent as { items: { start: string; plan?: { title: string } }[] };
+    expect(day.items.find((i) => i.plan)).toMatchObject({ start: '20:00', plan: { title: 'Cena con Pablo' } });
+
+    expect((await call(all.api, 'lifeos_set_event', { cancel_id: 'no-uuid' })).isError).toBe(true);
+    await call(all.api, 'lifeos_set_event', { cancel_id: id });
+    expect(all.calls.at(-1)).toEqual({ fn: 'cancel_event', args: { p_id: id } });
   });
 
   it('despensa: lista de lo que falta y lo pedido cuenta como entrante', async () => {

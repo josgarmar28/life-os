@@ -16,6 +16,10 @@ import {
   checklistStatus, deriveTrip, planOfRow, tripDayFor, tripPayload, tripWarnings, upcomingTrips, validateTripInput,
   type TripInput, type TripPlan, type TripRow,
 } from '../_shared/trip.ts';
+import {
+  EVENT_KINDS, eventPayload, eventsBetween, hhmm, timeLabel, validateEventInput,
+  type EventInput, type EventKind, type EventRow,
+} from '../_shared/events.ts';
 import { boughtInStore, estimateStock, formatQty, menuAtFrom, shoppingList, storeList, type StockMove } from '../_shared/shopping.ts';
 import { weekStart } from '../_shared/stats.ts';
 
@@ -32,6 +36,7 @@ export const INSTRUCTIONS = [
   'Él registra en el dashboard; tú registras solo cuando te lo pide expresamente en el chat.',
   'Horario, rutina y menú son planes versionados: léelos con lifeos_agenda y lifeos_plan; para cambiarlos, propone una versión nueva con lifeos_propose_change (kind plan.save) y él la aprueba.',
   'Los viajes a España (o cuando viene ella) se leen con lifeos_trip y solo se crean o cancelan con lifeos_set_trip cuando él te lo pide en el chat: preparan gimnasio, días fuera, teletrabajo y checklist de golpe.',
+  'Los planes puntuales que él te cuenta (comidas y cenas con gente, citas, compromisos) se leen con lifeos_events y, cuando te pide en el chat que los apuntes, se guardan con lifeos_set_event: salen en su calendario mensual, en la agenda del día y en Hoy. La rutina diaria no es un plan puntual.',
   'La despensa se estima con el menú; lifeos_pantry da el stock y la lista de lo que falta.',
   'Las fotos corporales y de pelo no existen aquí y no deben subirse a ningún sitio.',
 ].join(' ');
@@ -47,6 +52,7 @@ export interface Api {
   weeks(): Promise<WeekRow[]>;
   gymPeriods(): Promise<GymPeriod[]>;
   trips(): Promise<TripRow[]>;
+  events(): Promise<EventRow[]>;
   stockMoves(): Promise<{ product: string; kind: StockMove['kind']; qty: number; occurred_at: string }[]>;
   orders(): Promise<OrderRow[]>;
   rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T>;
@@ -150,6 +156,13 @@ function summarize(p: TripPlan) {
     days: p.days.map((d) => ({ date: d.date, role: d.role, away: d.away, vacation: d.vacation, remote: d.remote, gym: d.gym })),
     checklist: p.checklist.map((c) => ({ key: c.key, label: c.label, due: c.due })),
     notes: p.notes,
+  };
+}
+
+function eventSummary(e: EventRow) {
+  return {
+    id: e.id, title: e.title, kind: e.kind, from: e.date_from, to: e.date_to, time: timeLabel(e),
+    ...(e.place ? { place: e.place } : {}), ...(e.note ? { note: e.note } : {}),
   };
 }
 
@@ -373,18 +386,19 @@ export const TOOLS: Tool[] = [
       const today = localDate(now, tz);
       const date = str(args.date, 'date') ?? today;
       if (!isDate(date)) throw new ToolError('"date" debe ser YYYY-MM-DD.');
-      const [plans, weeks, orders, periods, trips] = await Promise.all([api.plans(), api.weeks(), api.orders(), api.gymPeriods(), api.trips()]);
+      const [plans, weeks, orders, periods, trips, events] = await Promise.all([api.plans(), api.weeks(), api.orders(), api.gymPeriods(), api.trips(), api.events()]);
       const gym = gymForDate(periods, date);
       const schedule = planFor<SchedulePlan>(plans, 'schedule', date);
       const training = planFor<TrainingPlan>(plans, 'training', date, gym) ?? (gym !== HOME_GYM ? planFor<TrainingPlan>(plans, 'training', date) : null);
       const meals = planFor<MealsPlan>(plans, 'meals', date);
       if (!schedule && !training && !meals) return { date, note: 'Aún no hay planes importados en el dashboard.' };
-      const a = agendaFor({ date, schedule: schedule?.content ?? null, training: training?.content ?? null, meals: meals?.content ?? null, weeks, deliveries: orders, trip: tripDayFor(trips, date) });
+      const a = agendaFor({ date, schedule: schedule?.content ?? null, training: training?.content ?? null, meals: meals?.content ?? null, weeks, deliveries: orders, trip: tripDayFor(trips, date), events });
       const nn = date === today ? nowAndNext(a.items, localTime(now, tz)) : null;
       const preview = [schedule, training, meals].filter((x) => x?.preview).map((x) => `${PLAN_LABEL[x!.row.kind]} empieza el ${x!.row.valid_from}`);
       return {
         date, weekday: WEEKDAY_NAME[isoWeekday(date)], timezone: tz,
         telework: a.telework, away: a.away, gym,
+        ...(a.allDay.length ? { plans_all_day: a.allDay.map((e) => eventSummary(e)) } : {}),
         ...(preview.length ? { preview_only: preview } : {}),
         ...(nn ? { now: nn.now?.title ?? null, next: nn.next ? `${nn.next.start} ${nn.next.title}` : null } : {}),
         items: a.items.map((i) => ({
@@ -393,6 +407,7 @@ export const TOOLS: Tool[] = [
           ...(i.meal ? { meal: { slot: i.meal.meal.slot, recipe: i.meal.recipe.name, note: i.meal.meal.note } } : {}),
           ...(i.cook ? { cook: i.cook.recipes.map((r) => `${r.recipe.name} × ${r.servings}`) } : {}),
           ...(i.delivery ? { delivery: `${i.delivery.items} productos` } : {}),
+          ...(i.event ? { plan: eventSummary(i.event) } : {}),
         })),
       };
     },
@@ -653,6 +668,92 @@ export const TOOLS: Tool[] = [
       if (!isUuid(requestId)) throw new ToolError('"request_id" debe ser un UUID.');
       const id = await api.rpc<string>('save_trip', { p_trip: tripPayload(plan, weeks, schedule?.content ?? null), p_request_id: requestId, p_id: null });
       return { id, request_id: requestId, ...summarize(plan), warnings: [...plan.warnings, ...warnings] };
+    },
+  },
+  {
+    name: 'lifeos_events',
+    title: 'Planes puntuales',
+    description: 'Los planes puntuales que él te ha contado (comidas y cenas con gente, citas, compromisos) y sus viajes, en un rango de fechas: lo mismo que ve en su calendario mensual. No incluye la rutina diaria. Por defecto, de hoy a 60 días.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'Desde YYYY-MM-DD (por defecto, hoy).' },
+        to: { type: 'string', description: 'Hasta YYYY-MM-DD (por defecto, 60 días después de "from").' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    async run(args, { api, now }) {
+      const tz = await api.timezone();
+      const from = str(args.from, 'from') ?? localDate(now, tz);
+      const to = str(args.to, 'to') ?? addDays(from, 60);
+      if (!isDate(from) || !isDate(to)) throw new ToolError('"from" y "to" deben ser YYYY-MM-DD.');
+      if (to < from) throw new ToolError('"to" no puede ser anterior a "from".');
+      const [events, trips] = await Promise.all([api.events(), api.trips()]);
+      return {
+        from, to,
+        plans: eventsBetween(events, from, to).map((e) => eventSummary(e)),
+        trips: trips.filter((t) => t.status !== 'cancelled' && t.date_from <= to && t.date_to >= from)
+          .map((t) => ({ id: t.id, kind: t.kind, from: t.date_from, to: t.date_to })),
+      };
+    },
+  },
+  {
+    name: 'lifeos_set_event',
+    title: 'Crear, corregir o cancelar un plan puntual',
+    description: 'Cuando él te lo pide en el chat: apunta un plan puntual en su calendario (comida o cena con gente, cita, compromiso…), lo corrige (con "id") o lo cancela (con "cancel_id"). Sale en su calendario mensual, en la agenda del día y en Hoy. Usa "date" para un solo día (con "start_time" opcional) o "date_from" y "date_to" para varios días seguidos (sin hora). No inventes datos: si falta el día, pregúntaselo. Los viajes a España NO van aquí (lifeos_set_trip); la rutina diaria tampoco. Antes de crear, mira lifeos_events por si ya está.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Nombre corto, p. ej. "Cena con Pablo".' },
+        kind: { type: 'string', enum: [...EVENT_KINDS], description: 'social = quedada; comida = comida o cena con gente o fuera; cita = médico, gestión…; trabajo; otro (por defecto).' },
+        date: { type: 'string', description: 'Un solo día, YYYY-MM-DD.' },
+        date_from: { type: 'string', description: 'Primer día, YYYY-MM-DD (varios días).' },
+        date_to: { type: 'string', description: 'Último día, YYYY-MM-DD (incluido).' },
+        start_time: { type: 'string', description: 'Hora de inicio HH:MM (solo un día; sin hora = todo el día).' },
+        end_time: { type: 'string', description: 'Hora de fin HH:MM.' },
+        place: { type: 'string' },
+        note: { type: 'string' },
+        id: { type: 'string', description: 'Para corregir un plan existente (sale en lifeos_events); se reemplazan todos sus campos.' },
+        cancel_id: { type: 'string', description: 'Para cancelar un plan.' },
+        request_id: { type: 'string', description: 'UUID para que reintentar no duplique.' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    async run(args, { api, now, newId }) {
+      const cancel = str(args.cancel_id, 'cancel_id');
+      if (cancel) {
+        if (!isUuid(cancel)) throw new ToolError('"cancel_id" debe ser un UUID de lifeos_events.');
+        await api.rpc('cancel_event', { p_id: cancel });
+        return { cancelled: cancel, note: 'El plan queda cancelado y deja de salir en su calendario y su agenda.' };
+      }
+      const single = str(args.date, 'date');
+      const from = single ?? str(args.date_from, 'date_from', true)!;
+      const to = single ?? str(args.date_to, 'date_to') ?? from;
+      if (single && (args.date_from !== undefined || args.date_to !== undefined)) throw new ToolError('Usa "date" o "date_from"/"date_to", no ambos.');
+      const kind = (str(args.kind, 'kind') ?? 'otro') as EventKind;
+      const input: EventInput = {
+        title: str(args.title, 'title', true)!, kind, date_from: from, date_to: to,
+        start_time: str(args.start_time, 'start_time') ?? null, end_time: str(args.end_time, 'end_time') ?? null,
+        place: str(args.place, 'place') ?? '', note: str(args.note, 'note') ?? '',
+      };
+      const errors = validateEventInput(input);
+      if (errors.length) throw new ToolError(errors.join(' '));
+      const id = str(args.id, 'id');
+      if (id && !isUuid(id)) throw new ToolError('"id" debe ser un UUID de lifeos_events.');
+      const existing = await api.events();
+      const same = existing.find((e) => e.status !== 'cancelled' && e.id !== id && e.date_from === from && e.date_to === to && e.title.trim().toLowerCase() === input.title.trim().toLowerCase());
+      if (same) throw new ToolError(`Ya hay un plan "${same.title}" ese día (id ${same.id}). Si quieres cambiarlo, pasa "id"; si no, no lo dupliques.`);
+      const requestId = str(args.request_id, 'request_id') ?? newId();
+      if (!isUuid(requestId)) throw new ToolError('"request_id" debe ser un UUID.');
+      const savedId = await api.rpc<string>('save_event', { p_event: eventPayload(input), p_request_id: requestId, p_id: id ?? null });
+      const today = localDate(now, await api.timezone());
+      const warnings: string[] = [];
+      if (to < today) warnings.push('El plan ya ha pasado.');
+      const trips = (await api.trips()).filter((t) => t.status !== 'cancelled' && t.date_from <= to && t.date_to >= from);
+      if (trips.length) warnings.push(`Cae durante su viaje del ${trips[0].date_from} al ${trips[0].date_to}.`);
+      return { id: savedId, request_id: requestId, plan: eventSummary({ ...input, id: savedId, status: 'planned', start_time: hhmm(input.start_time), end_time: hhmm(input.end_time) } as EventRow), ...(warnings.length ? { warnings } : {}) };
     },
   },
   {

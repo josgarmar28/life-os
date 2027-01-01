@@ -13,6 +13,7 @@ import { handleBody } from './handler.ts';
 import type { Area, Entry, Field, Form, Proposal } from '../_shared/model.ts';
 import type { GymPeriod, PlanRow, WeekRow } from '../_shared/plans.ts';
 import type { TripRow } from '../_shared/trip.ts';
+import type { EventRow } from '../_shared/events.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 // Clave pública: los proyectos nuevos solo tienen claves "publishable" (SUPABASE_PUBLISHABLE_KEYS,
@@ -83,6 +84,11 @@ function makeApi(db: SupabaseClient): Api {
     async trips() {
       const r = await api.from('trips').select('*').order('date_from');
       return r.error ? [] : (r.data as TripRow[]);
+    },
+    // Tolerante, igual que los viajes: sin la migración de planes puntuales, la agenda sigue funcionando.
+    async events() {
+      const r = await api.from('events').select('*').order('date_from');
+      return r.error ? [] : (r.data as EventRow[]);
     },
     // Movimientos de despensa: suficiente para estimar (el recuento más reciente corta la historia anterior).
     stockMoves: async () => must(await api.from('stock_moves').select('product,kind,qty,occurred_at').order('occurred_at', { ascending: false }).limit(5000)),
