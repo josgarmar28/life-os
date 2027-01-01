@@ -18,7 +18,7 @@ test('agua y sal: un toque suma, deshacer anula y se ve el aviso para beber en A
   await login(page);
   const card = page.locator('.hydro');
   await expect(card.getByRole('heading', { name: 'Agua y sal' })).toBeVisible();
-  await expect(card.getByText('Aún no has registrado agua hoy.')).toBeVisible();
+  await expect(card.getByText('Aún no has registrado agua hoy')).toBeVisible();
 
   // Agua: dos toques rápidos y una cantidad propia.
   await card.getByRole('button', { name: '+250 ml' }).click();
@@ -26,11 +26,12 @@ test('agua y sal: un toque suma, deshacer anula y se ve el aviso para beber en A
   await card.getByRole('button', { name: '+500 ml' }).click();
   await expect(card.getByText('0,75 L', { exact: true })).toBeVisible();
   expect(today('agua_ml')).toBe(750);
+  await card.getByRole('button', { name: 'Otra…' }).first().click();
   await card.getByLabel('Otra cantidad de agua, en ml').fill('330');
-  await card.getByRole('button', { name: 'Añadir' }).first().click();
+  await card.getByRole('button', { name: 'Añadir' }).click();
   await expect(card.getByText('1,08 L', { exact: true })).toBeVisible();
   expect(today('agua_ml')).toBe(1080);
-  await expect(card.getByText(/Última bebida registrada: /)).toBeVisible();
+  await expect(card.getByText(/Última bebida: /)).toBeVisible();
 
   // Deshacer el último toque anula ese registro (queda en el historial) y el total baja.
   await card.getByRole('button', { name: '+250 ml' }).click();
@@ -41,20 +42,20 @@ test('agua y sal: un toque suma, deshacer anula y se ve el aviso para beber en A
   expect(sql(`select count(*) from core.entry where is_void`)).not.toBe('0');
 
   // Sal: estimación, y pasa de la referencia de 5 g.
-  await card.getByRole('button', { name: '+2 g' }).click();
-  await card.getByRole('button', { name: '+2 g' }).click();
+  await card.getByRole('button', { name: '+2', exact: true }).click();
+  await card.getByRole('button', { name: '+2', exact: true }).click();
   await expect(card.getByText('4 g', { exact: true })).toBeVisible();
   expect(sql(`select quality from core.entry e join core.form f on f.id = e.form_id and f.slug = 'hidratacion' where e.data ? 'sal_g' and not e.is_void limit 1`)).toBe('estimated');
-  await card.getByRole('button', { name: '+2 g' }).click();
-  await expect(card.getByText(/Por encima de la referencia de hoy/)).toBeVisible();
+  await card.getByRole('button', { name: '+2', exact: true }).click();
+  await expect(card.getByText(/por encima/)).toBeVisible();
 
   // Objetivos editables.
-  await card.getByText('Objetivos y aviso para beber').click();
+  await card.getByText('Objetivos y cómo se cuenta').click();
   await card.getByLabel('Agua al día (L)').fill('3');
   await card.getByLabel('Sal de referencia (g)').fill('6');
   await card.getByRole('button', { name: 'Guardar' }).click();
   await expect(card.getByText('Objetivos guardados.')).toBeVisible();
-  await expect(card.getByText('de 3 L', { exact: true })).toBeVisible();
+  await expect(card.locator('.hydro-figs')).toContainText('/ 3 L');
   expect(sql(`select value::text from core.setting where key = 'water_goal_ml'`)).toBe('3000');
   expect(sql(`select value::text from core.setting where key = 'salt_ref_g'`)).toBe('6');
 

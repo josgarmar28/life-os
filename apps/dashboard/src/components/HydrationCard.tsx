@@ -35,8 +35,9 @@ export function HydrationCard() {
   // Toques guardados en el móvil que aún no han llegado: cuentan aparte hasta que se envían.
   const [waiting, setWaiting] = useState<{ key: Key; amount: number }[]>([]);
   const [now, setNow] = useState(() => new Date());
-  const [otherWater, setOtherWater] = useState('');
-  const [otherSalt, setOtherSalt] = useState('');
+  // Cantidad propia: qué se está escribiendo (agua o sal) y el texto; cerrado por defecto para ahorrar altura.
+  const [custom, setCustom] = useState<Key | null>(null);
+  const [customText, setCustomText] = useState('');
   // null = se enseña el objetivo vigente; al escribir, lo escrito.
   const [goalWater, setGoalWater] = useState<string | null>(null);
   const [goalSalt, setGoalSalt] = useState<string | null>(null);
@@ -147,61 +148,63 @@ export function HydrationCard() {
     }
   }
 
+  const saltOver = salt > s.saltRefG;
+  const customRow = (key: Key) => custom === key ? (
+    <form className="row gap hydro-other" onSubmit={(e) => { e.preventDefault(); void addOther(key, customText, () => { setCustomText(''); setCustom(null); }); }}>
+      <input autoFocus inputMode={key === 'agua_ml' ? 'numeric' : 'decimal'} aria-label={key === 'agua_ml' ? 'Otra cantidad de agua, en ml' : 'Otra cantidad de sal, en gramos'}
+        placeholder={key === 'agua_ml' ? 'ml' : 'g'} value={customText} onChange={(e) => setCustomText(e.target.value)} />
+      <button type="submit" className="btn small" disabled={busy || !customText.trim()}>Añadir</button>
+    </form>
+  ) : null;
+  const toggleCustom = (key: Key) => { setCustom(custom === key ? null : key); setCustomText(''); };
+
   return (
     <section className="card hydro" aria-labelledby="hydro-h">
-      <h2 id="hydro-h" className="h-icon"><Icon name="droplets" />Agua y sal</h2>
-
-      <div className="hydro-head">
-        <span className="tile-value" aria-label={`Agua de hoy: ${formatLiters(water)} de ${formatLiters(s.waterGoalMl)}`}>{formatLiters(water)}</span>
-        <span className="muted small">de {formatLiters(s.waterGoalMl)}</span>
+      <div className="hydro-top">
+        <h2 id="hydro-h" className="h-icon"><Icon name="droplets" />Agua y sal</h2>
+        <span className="hydro-figs" aria-label={`Agua de hoy: ${formatLiters(water)} de ${formatLiters(s.waterGoalMl)}`}>
+          <strong>{formatLiters(water)}</strong> / {formatLiters(s.waterGoalMl)}
+        </span>
       </div>
       <div className="hydro-bar" role="progressbar" aria-label="Agua de hoy" aria-valuemin={0} aria-valuemax={s.waterGoalMl} aria-valuenow={Math.min(water, s.waterGoalMl)}>
         <span style={{ width: `${waterPct}%` }} />
       </div>
       <p className="muted small hydro-last">
         {totals.lastWaterAt
-          ? `Última bebida registrada: ${sinceLabel(totals.lastWaterAt, now)} (${clock.format(new Date(totals.lastWaterAt))}).`
-          : 'Aún no has registrado agua hoy.'}
-        {queuedWater ? ` +${formatLiters(queuedWater)} pendientes de enviar.` : ''}
+          ? `Última bebida: ${sinceLabel(totals.lastWaterAt, now)} (${clock.format(new Date(totals.lastWaterAt))})`
+          : 'Aún no has registrado agua hoy'}
+        {queuedWater ? ` · +${formatLiters(queuedWater)} sin enviar` : ''}
       </p>
-      <div className="row gap wrap">
+      <div className="hydro-btns">
         {WATER_STEPS_ML.map((ml) => (
           <button key={ml} type="button" className="btn primary small" disabled={busy} onClick={() => void add('agua_ml', ml)}>+{ml} ml</button>
         ))}
-        <form className="row gap hydro-other" onSubmit={(e) => { e.preventDefault(); void addOther('agua_ml', otherWater, () => setOtherWater('')); }}>
-          <input inputMode="numeric" aria-label="Otra cantidad de agua, en ml" placeholder="Otra (ml)" value={otherWater} onChange={(e) => setOtherWater(e.target.value)} />
-          <button type="submit" className="btn small" disabled={busy || !otherWater.trim()}>Añadir</button>
-        </form>
+        <button type="button" className="btn small ghost" aria-expanded={custom === 'agua_ml'} onClick={() => toggleCustom('agua_ml')}>Otra…</button>
       </div>
+      {customRow('agua_ml')}
 
-      <div className="hydro-head hydro-salt">
-        <span className="tile-value" aria-label={`Sal de hoy: ${formatGrams(salt)}`}>{formatGrams(salt)}</span>
-        <span className="muted small">de sal estimada · referencia {formatGrams(s.saltRefG)}</span>
+      <div className="hydro-salt">
+        <span className={saltOver ? 'hydro-salt-fig over' : 'hydro-salt-fig'} aria-label={`Sal de hoy: ${formatGrams(salt)} de ${formatGrams(s.saltRefG)}`}>
+          Sal <strong>{formatGrams(salt)}</strong> / {formatGrams(s.saltRefG)}{saltOver ? ' · por encima' : ''}{queuedSalt ? ` · +${formatGrams(queuedSalt)} sin enviar` : ''}
+        </span>
+        <div className="hydro-btns mini">
+          {SALT_STEPS_G.map((g) => (
+            <button key={g} type="button" className="btn small" disabled={busy} onClick={() => void add('sal_g', g)}>+{String(g).replace('.', ',')}</button>
+          ))}
+          <button type="button" className="btn small ghost" aria-expanded={custom === 'sal_g'} onClick={() => toggleCustom('sal_g')}>Otra…</button>
+        </div>
       </div>
-      <div className={salt > s.saltRefG ? 'hydro-bar over' : 'hydro-bar'} role="progressbar" aria-label="Sal de hoy" aria-valuemin={0} aria-valuemax={s.saltRefG} aria-valuenow={Math.min(salt, s.saltRefG)}>
+      <div className={saltOver ? 'hydro-bar thin over' : 'hydro-bar thin'} role="progressbar" aria-label="Sal de hoy" aria-valuemin={0} aria-valuemax={s.saltRefG} aria-valuenow={Math.min(salt, s.saltRefG)}>
         <span style={{ width: `${saltPct}%` }} />
       </div>
-      <p className="muted small hydro-last">
-        {salt > s.saltRefG ? 'Por encima de la referencia de hoy. ' : ''}
-        Apunta la sal que añades o que notas de más al comer fuera; el menú de cada día no se cuenta solo.
-        {queuedSalt ? ` +${formatGrams(queuedSalt)} pendientes de enviar.` : ''}
-      </p>
-      <div className="row gap wrap">
-        {SALT_STEPS_G.map((g) => (
-          <button key={g} type="button" className="btn small" disabled={busy} onClick={() => void add('sal_g', g)}>+{String(g).replace('.', ',')} g</button>
-        ))}
-        <form className="row gap hydro-other" onSubmit={(e) => { e.preventDefault(); void addOther('sal_g', otherSalt, () => setOtherSalt('')); }}>
-          <input inputMode="decimal" aria-label="Otra cantidad de sal, en gramos" placeholder="Otra (g)" value={otherSalt} onChange={(e) => setOtherSalt(e.target.value)} />
-          <button type="submit" className="btn small" disabled={busy || !otherSalt.trim()}>Añadir</button>
-        </form>
-      </div>
+      {customRow('sal_g')}
 
       {msg ? <p className="small" role="status">{msg}</p> : null}
       {entries.error ? <p className="error small">No se pudo cargar el agua de hoy: {entries.error}</p> : null}
 
       <details className="later hydro-goals">
-        <summary className="muted small">Objetivos y aviso para beber</summary>
-        <p className="muted small">Son referencias para las barras y el aviso, no una restricción. El aviso para beber se activa y se ajusta en Más › Ajustes › Avisos.</p>
+        <summary className="muted small">Objetivos y cómo se cuenta</summary>
+        <p className="muted small">La sal son gramos estimados: apunta la que añades o la que notas de más al comer fuera; el menú de cada día no se cuenta solo. Los objetivos son referencias para las barras y el aviso, no una restricción. El aviso para beber se ajusta en Más › Ajustes › Avisos.</p>
         <div className="row gap wrap">
           <label className="grow small">Agua al día (L)<input inputMode="decimal" value={goalWaterText} onChange={(e) => setGoalWater(e.target.value)} /></label>
           <label className="grow small">Sal de referencia (g)<input inputMode="decimal" value={goalSaltText} onChange={(e) => setGoalSalt(e.target.value)} /></label>
