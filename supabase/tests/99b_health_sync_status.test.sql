@@ -39,6 +39,14 @@ select pg_temp.assert_eq('resting hr seen',
   (pg_temp.run_as('authenticated', 'api.health_sync_status(null)')::jsonb ->> 'resting_last')::timestamptz, current_setting('t.at')::timestamptz);
 select pg_temp.assert_eq('sleep seen',
   (pg_temp.run_as('authenticated', 'api.health_sync_status(null)')::jsonb ->> 'sleep_last_end')::timestamptz, current_setting('t.at')::timestamptz);
+-- Pasos: una cifra por día; reenviar el día la corrige y la tarjeta ve la vigente.
+select health._record_daily('steps', 3000, date_trunc('day', now() - interval '3 hours'), 'apple_health_zepp', null);
+select pg_temp.assert_eq('steps seen',
+  (pg_temp.run_as('authenticated', 'api.health_sync_status(null)')::jsonb -> 'steps_last' ->> 'value')::numeric, 3000::numeric);
+select pg_temp.assert_eq('steps resend returns corrected',
+  health._record_daily('steps', 5200, date_trunc('day', now() - interval '3 hours'), 'apple_health_zepp', null), 'corrected');
+select pg_temp.assert_eq('steps latest version wins',
+  (pg_temp.run_as('authenticated', 'api.health_sync_status(null)')::jsonb -> 'steps_last' ->> 'value')::numeric, 5200::numeric);
 select pg_temp.assert_eq('hrv key present', pg_temp.run_as('authenticated', 'api.health_sync_status(null)')::jsonb ? 'hrv_last', true);
 
 -- Lectura del pulso por sesión: la lista trae las cifras y `get` trae la serie; extraños y anónimos, nada.
