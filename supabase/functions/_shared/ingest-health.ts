@@ -2,7 +2,8 @@
 // pasarlo a la base de datos. Lógica pura, sin red: la prueba vive en apps/dashboard/tests/ingest-health.test.ts.
 //
 // Formato canónico (todas las claves son opcionales):
-//   { "observations": [{ "metric": "resting_hr" | "hrv_sdnn", "value": 52, "at": "2026-12-08T06:00:00+01:00" }],
+//   { "observations": [{ "metric": "resting_hr" | "hrv_sdnn" | "steps", "value": 52, "at": "2026-12-08T06:00:00+01:00" }],
+//     (steps = total de pasos del día; `at` se lleva al inicio de ese día local, así reenviarlo durante el día corrige la misma cifra)
 //     "sleep":        [{ "start": ISO, "end": ISO, "asleep_min": 430, "in_bed_min": 470, "awake_min": 25 }],
 //     "sleep_stages": [{ "stage": "Profond", "start": ISO, "end": ISO }]   // un tramo por fase, tal como lo da Salud
 //     "workouts":     [{ "start": ISO, "end": ISO, "sport": "Running", "avg_hr": 128, "max_hr": 151,
@@ -12,8 +13,8 @@
 // Un elemento inválido se rechaza con su motivo; el resto se acepta (el Atajo puede mandar lotes grandes).
 
 export const MAX_BODY_CHARS = 1_000_000;
-/** Todo LIFE OS empieza el 4-ene-2027 (decisión de martagon, 15-dic): lo anterior no se guarda. Enero en Suiza y España es +01:00. */
-export const INGEST_FROM = '2027-01-04T00:00:00+01:00';
+/** El puente guarda desde el 1-ene-2027 (15-dic: desde el 4-ene; 1-ene: martagon pidió mandar ya pasos y sueño): lo anterior no se guarda. Enero en Suiza y España es +01:00. */
+export const INGEST_FROM = '2027-01-01T00:00:00+01:00';
 export const MAX_ITEMS = 2000;
 
 export interface Observation { metric: string; value: number; at: string }
@@ -28,12 +29,13 @@ export interface Rejected { kind: 'observations' | 'sleep' | 'sleep_stages' | 'w
 
 export class IngestError extends Error {}
 
-/** Nombres que usa Salud (en inglés y en español) para las dos métricas diarias admitidas. */
+/** Nombres que usa Salud (inglés, español y francés) para las métricas diarias admitidas. */
 const METRICS: Record<string, string> = {
   resting_hr: 'resting_hr', 'resting heart rate': 'resting_hr', 'frecuencia cardiaca en reposo': 'resting_hr',
   'frecuencia cardíaca en reposo': 'resting_hr',
   hrv_sdnn: 'hrv_sdnn', hrv: 'hrv_sdnn', 'heart rate variability': 'hrv_sdnn',
   'variabilidad de la frecuencia cardiaca': 'hrv_sdnn', 'variabilidad de la frecuencia cardíaca': 'hrv_sdnn',
+  steps: 'steps', 'step count': 'steps', pasos: 'steps', 'nombre de pas': 'steps', pas: 'steps',
 };
 
 /** Fases de sueño de Salud (inglés, francés, español). Lo no reconocido se rechaza diciendo el texto recibido. */
@@ -81,7 +83,7 @@ function optional(o: Record<string, unknown>, key: string, out: Record<string, u
 export function normalizePayload(body: unknown, opts: { from?: string | null } = {}): { payload: HealthPayload; rejected: Rejected[] } {
   const from = opts.from === undefined ? INGEST_FROM : opts.from;
   const tooOld = (instant: string) => from !== null && Date.parse(instant) < Date.parse(from);
-  const TOO_OLD = 'anterior al 4-ene-2027: el puente solo guarda desde esa fecha';
+  const TOO_OLD = 'anterior al 1-ene-2027: el puente solo guarda desde esa fecha';
   const root = asObj(body);
   if (!root) throw new IngestError('El cuerpo debe ser un objeto JSON');
   const list = (k: 'observations' | 'sleep' | 'sleep_stages' | 'workouts'): unknown[] => {
@@ -112,10 +114,19 @@ export function normalizePayload(body: unknown, opts: { from?: string | null } =
   run('observations', lists.observations, (o) => {
     const metric = METRICS[String(o.metric ?? '').trim().toLowerCase()];
     if (!metric) throw new IngestError(`métrica no admitida: ${String(o.metric ?? '').slice(0, 40)}`);
-    const value = num(o.value);
+    // Pasos: un texto con separadores («7 432», «7.432») se leería mal en silencio (7): solo se admite un número o un texto de dígitos.
+    const value = metric === 'steps' && typeof o.value === 'string' && !/^\s*\d+\s*$/.test(o.value) ? null : num(o.value);
     const at = iso(o.at);
-    if (value === null) throw new IngestError('value no es un número');
+    if (value === null) throw new IngestError(metric === 'steps' ? 'value no es un número entero (sin separadores de miles)' : 'value no es un número');
     if (!at) throw new IngestError('at necesita fecha ISO con zona horaria');
+    if (metric === 'steps') {
+      // Total del día: se guarda en el inicio del día local (con la zona que manda el Atajo) para que reenviarlo corrija la cifra.
+      if (value < 0) throw new IngestError('los pasos no pueden ser negativos');
+      const day = `${at.slice(0, 10)}T00:00:00${at.replace(/^.{19}(?:\.\d+)?/, '')}`;
+      if (tooOld(day)) throw new IngestError(TOO_OLD);
+      payload.observations.push({ metric, value: Math.round(value), at: day });
+      return;
+    }
     if (tooOld(at)) throw new IngestError(TOO_OLD);
     payload.observations.push({ metric, value, at });
   });
@@ -124,7 +135,7 @@ export function normalizePayload(body: unknown, opts: { from?: string | null } =
     const start = iso(o.start);
     const end = iso(o.end);
     if (!start || !end) throw new IngestError('start y end necesitan fecha ISO con zona horaria');
-    // La noche pertenece al día en que termina (acaba el 4-ene por la mañana = primera noche válida).
+    // La noche pertenece al día en que termina (acaba el 1-ene por la mañana = primera noche válida).
     if (tooOld(end)) throw new IngestError(TOO_OLD);
     const item: Record<string, unknown> = { start, end };
     for (const k of ['asleep_min', 'in_bed_min', 'awake_min']) optional(o, k, item);
@@ -246,7 +257,7 @@ export function normalizeSessionHr(body: unknown, opts: { from?: string | null }
         if (from !== null && t * 1000 < Date.parse(from)) { old++; continue; }
         samples.push({ t, bpm });
       }
-      if (samples.length === 0 && old > 0) throw new IngestError('anterior al 4-ene-2027: el puente solo guarda desde esa fecha');
+      if (samples.length === 0 && old > 0) throw new IngestError('anterior al 1-ene-2027: el puente solo guarda desde esa fecha');
       if (bad > samples.length) throw new IngestError(`demasiadas lecturas ilegibles (${bad} de ${bad + samples.length}): fecha ISO con zona y bpm numérico`);
       const reduced = reduceHr(samples);
       if (!reduced) throw new IngestError('ninguna lectura válida (25-250 lpm)');

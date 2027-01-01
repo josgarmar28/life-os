@@ -12,12 +12,13 @@ interface SyncStatus {
   sleep_last_end: string | null;
   resting_last: string | null;
   hrv_last: string | null;
+  steps_last: { at: string; value: number } | null;
   last_used_at: string | null;
   pending_sessions: { id: string; kind: string; protocol: string; started_at: string }[];
 }
 
 const NAMES_KEY = 'lifeos.sync.names';
-const DEFAULT_NAMES = { sueno: 'Life OS - Sueño', reposo: 'Life OS - Pulso', sesiones: 'Life OS - Pulso Sesiones' };
+const DEFAULT_NAMES = { sueno: 'Life OS - Sueño', pasos: 'Life OS - Pasos', reposo: 'Life OS - Pulso', sesiones: 'Life OS - Pulso Sesiones' };
 type Names = typeof DEFAULT_NAMES;
 
 function readNames(): Names {
@@ -56,13 +57,15 @@ export function SyncCard() {
   const d = status.data;
   if (!d) return null; // sin datos (cargando o sin conexión): no estorba en Hoy
   const sleepOk = d.sleep_last_end !== null && localDate(new Date(d.sleep_last_end), s.timezone) === today;
+  const stepsToday = d.steps_last !== null && localDate(new Date(d.steps_last.at), s.timezone) === today ? d.steps_last.value : null;
   const restOk = d.resting_last !== null && localDate(new Date(d.resting_last), s.timezone) >= addDays(today, -1);
   const pending = d.pending_sessions.length;
   const beforeStart = Date.now() < Date.parse(INGEST_FROM);
-  const allOk = sleepOk && restOk && pending === 0;
+  const allOk = sleepOk && stepsToday !== null && restOk && pending === 0;
 
   const rows: { key: keyof Names; label: string; ok: boolean; text: string }[] = [
     { key: 'sueno', label: 'Sueño de anoche', ok: sleepOk, text: sleepOk ? 'recibido' : `última noche: ${ago(d.sleep_last_end, today, s.timezone)}` },
+    { key: 'pasos', label: 'Pasos de hoy', ok: stepsToday !== null, text: stepsToday !== null ? `hoy: ${stepsToday.toLocaleString('es-ES')} pasos (pulsa de nuevo por la noche para la cifra final)` : `último día: ${d.steps_last ? ago(d.steps_last.at, today, s.timezone) : 'nunca'}` },
     { key: 'reposo', label: 'Pulso en reposo y HRV', ok: restOk, text: `pulso: ${ago(d.resting_last, today, s.timezone)} · HRV: ${ago(d.hrv_last, today, s.timezone)}` },
     { key: 'sesiones', label: 'Pulso de las sesiones', ok: pending === 0, text: pending === 0 ? 'al día' : `${pending} ${pending === 1 ? 'sesión sin pulso' : 'sesiones sin pulso'}` },
   ];
@@ -79,10 +82,10 @@ export function SyncCard() {
     <details className="card sync-card" aria-labelledby="sync-h">
       <summary className="sync-sum">
         <span className="grow"><h2 id="sync-h">Sincronizar con Salud</h2></span>
-        {beforeStart ? <span className="tag">desde el 4-ene</span> : missing ? <span className="tag new">{missing} {missing === 1 ? 'pendiente' : 'pendientes'}</span> : <span className="tag">al día</span>}
+        {beforeStart ? <span className="tag">desde el 1-ene</span> : missing ? <span className="tag new">{missing} {missing === 1 ? 'pendiente' : 'pendientes'}</span> : <span className="tag">al día</span>}
         <span className="chev"><Icon name="chevron-right" /></span>
       </summary>
-      {beforeStart ? <p className="banner small">Hasta el 4 de enero el servidor descarta todo lo que llega: puedes probar los botones, pero no se guardará nada.</p> : null}
+      {beforeStart ? <p className="banner small">Hasta el 1 de enero el servidor descarta todo lo que llega: puedes probar los botones, pero no se guardará nada.</p> : null}
       <p className="muted small">Abre Zepp un momento para que sincronice con Salud y, con el móvil desbloqueado, pulsa lo que falte; se abre Atajos y, al volver aquí, se marca solo cuando llegan los datos.</p>
       <ul className="todo">
         {rows.map((r) => (
