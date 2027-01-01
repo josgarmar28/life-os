@@ -27,10 +27,10 @@ select pg_temp.assert_eq('fields', (select string_agg(fd.key || ':' || fd.type::
   where f.slug = 'hidratacion'), 'agua_ml:integer,sal_g:number');
 
 -- La migración, sobre una base ya sembrada, no duplica; si falta el cuestionario, lo crea igual que la semilla.
-\ir ../migrations/20270101000001_hydration_form.sql
+\ir ../migrations/20270101000002_hydration_form.sql
 select pg_temp.assert_eq('no duplicates', (select count(*) from core.field fd join core.form f on f.id = fd.form_id where f.slug = 'hidratacion'), 2::bigint);
 delete from core.form f using core.area a where a.id = f.area_id and a.slug = 'nutricion' and f.slug = 'hidratacion';
-\ir ../migrations/20270101000001_hydration_form.sql
+\ir ../migrations/20270101000002_hydration_form.sql
 select pg_temp.assert_eq('recreated', (select string_agg(fd.key || ':' || fd.unit, ',' order by fd.sort_order) from core.field fd join core.form f on f.id = fd.form_id
   where f.slug = 'hidratacion'), 'agua_ml:ml,sal_g:g');
 
